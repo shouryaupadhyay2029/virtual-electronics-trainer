@@ -866,4 +866,148 @@ window.TRAINER_EXPERIMENTS = [
       },
     },
   },
+
+  {
+    id: "dit1_and_nand",
+    panel: "DIT1",
+    title: "DIT-I: AND Gate using NAND (IC 7400)",
+    summary:
+      "Uses 2 NAND gates on IC 7400: Gate 1 computes (A·B)', and Gate 2 (inputs 2 & 14 shorted) inverts it to Y = A · B on L1!",
+    tip: "Toggle SW1 (A) and SW2 (B) — L1 lights ON only when both SW1=1 and SW2=1.",
+    checks: [
+      { label: "Input A: SW1 → pin 12", a: "SW1", b: "DIT1_12", hint: ["SW1", "DIT1_12"] },
+      { label: "Input B: SW2 → pin 1", a: "SW2", b: "DIT1_1", hint: ["SW2", "DIT1_1"] },
+      { label: "NAND 1 Out → NAND 2: pin 13 → pin 2", a: "DIT1_13", b: "DIT1_2", hint: ["DIT1_13", "DIT1_2"] },
+      { label: "Make NAND 2 a NOT: short pin 2 → pin 14", a: "DIT1_2", b: "DIT1_14", hint: ["DIT1_2", "DIT1_14"] },
+      { label: "AND Output: pin 3 → L1", a: "DIT1_3", b: "R_L1", hint: ["DIT1_3", "R_L1"] },
+    ],
+    autoWires: [
+      ["SW1", "DIT1_12", "#2563eb"],
+      ["SW2", "DIT1_1", "#16a34a"],
+      ["DIT1_13", "DIT1_2", "#f97316"],
+      ["DIT1_2", "DIT1_14", "#eab308"],
+      ["DIT1_3", "R_L1", "#ef4444"],
+    ],
+    table: {
+      headers: ["A (SW1)", "B (SW2)", "AND (L1)"],
+      rows: [["0", "0", "0"], ["0", "1", "0"], ["1", "0", "0"], ["1", "1", "1"]],
+      matchRow: (st, row) => String(st.switches.SW1) === row[0] && String(st.switches.SW2) === row[1],
+    },
+  },
+
+  {
+    id: "dit1_or_nand",
+    panel: "DIT1",
+    title: "DIT-I: OR Gate using NAND (IC 7400)",
+    summary:
+      "Uses 3 NAND gates on IC 7400 via De Morgan's Law: invert A (Gate 1), invert B (Gate 2), and NAND them on Gate 3 → Y = A + B on L1!",
+    tip: "Toggle SW1 (A) and SW2 (B) — L1 lights ON whenever A=1 or B=1.",
+    checks: [
+      { label: "NOT A: SW1 → 12 and short 12 → 1", a: "SW1", b: "DIT1_12", hint: ["SW1", "DIT1_12"] },
+      { label: "Short NAND 1 inputs: 12 → 1", a: "DIT1_12", b: "DIT1_1", hint: ["DIT1_12", "DIT1_1"] },
+      { label: "NOT B: SW2 → 2 and short 2 → 14", a: "SW2", b: "DIT1_2", hint: ["SW2", "DIT1_2"] },
+      { label: "Short NAND 2 inputs: 2 → 14", a: "DIT1_2", b: "DIT1_14", hint: ["DIT1_2", "DIT1_14"] },
+      { label: "NAND 3 In 1 (A'): pin 13 → pin 38", a: "DIT1_13", b: "DIT1_38", hint: ["DIT1_13", "DIT1_38"] },
+      { label: "NAND 3 In 2 (B'): pin 3 → pin 26", a: "DIT1_3", b: "DIT1_26", hint: ["DIT1_3", "DIT1_26"] },
+      { label: "OR Output: pin 27 → L1", a: "DIT1_27", b: "R_L1", hint: ["DIT1_27", "R_L1"] },
+    ],
+    autoWires: [
+      ["SW1", "DIT1_12", "#2563eb"], ["DIT1_12", "DIT1_1", "#2563eb"],
+      ["SW2", "DIT1_2", "#16a34a"], ["DIT1_2", "DIT1_14", "#16a34a"],
+      ["DIT1_13", "DIT1_38", "#f97316"], ["DIT1_3", "DIT1_26", "#eab308"],
+      ["DIT1_27", "R_L1", "#ef4444"],
+    ],
+    table: {
+      headers: ["A (SW1)", "B (SW2)", "OR (L1)"],
+      rows: [["0", "0", "0"], ["0", "1", "1"], ["1", "0", "1"], ["1", "1", "1"]],
+      matchRow: (st, row) => String(st.switches.SW1) === row[0] && String(st.switches.SW2) === row[1],
+    },
+  },
+
+  {
+    id: "dit1_nor_nand",
+    panel: "DIT1",
+    title: "DIT-I: NOR Gate using NAND (IC 7400)",
+    summary:
+      "Uses all 4 NAND gates of IC 7400: 3 gates form OR (pin 27), and Gate 4 (25 & 36 tied) inverts it to NOR = (A + B)' on L1!",
+    tip: "Toggle SW1 (A) and SW2 (B) — L1 lights ON only when both SW1=0 and SW2=0.",
+    checks: [
+      { label: "NOT A: SW1 → 12 & 12 → 1", a: "DIT1_12", b: "DIT1_1", hint: ["DIT1_12", "DIT1_1"] },
+      { label: "NOT B: SW2 → 2 & 2 → 14", a: "DIT1_2", b: "DIT1_14", hint: ["DIT1_2", "DIT1_14"] },
+      { label: "OR Stage: 13 → 38 & 3 → 26", a: "DIT1_13", b: "DIT1_38", hint: ["DIT1_13", "DIT1_38"] },
+      { label: "OR Stage In 2: 3 → 26", a: "DIT1_3", b: "DIT1_26", hint: ["DIT1_3", "DIT1_26"] },
+      { label: "Invert OR → NOR: 27 → 25 & short 25 → 36", a: "DIT1_27", b: "DIT1_25", hint: ["DIT1_27", "DIT1_25"] },
+      { label: "Short NAND 4 inputs: 25 → 36", a: "DIT1_25", b: "DIT1_36", hint: ["DIT1_25", "DIT1_36"] },
+      { label: "NOR Output: pin 37 → L1", a: "DIT1_37", b: "R_L1", hint: ["DIT1_37", "R_L1"] },
+    ],
+    autoWires: [
+      ["SW1", "DIT1_12", "#2563eb"], ["DIT1_12", "DIT1_1", "#2563eb"],
+      ["SW2", "DIT1_2", "#16a34a"], ["DIT1_2", "DIT1_14", "#16a34a"],
+      ["DIT1_13", "DIT1_38", "#f97316"], ["DIT1_3", "DIT1_26", "#eab308"],
+      ["DIT1_27", "DIT1_25", "#9333ea"], ["DIT1_25", "DIT1_36", "#9333ea"],
+      ["DIT1_37", "R_L1", "#ef4444"],
+    ],
+    table: {
+      headers: ["A (SW1)", "B (SW2)", "NOR (L1)"],
+      rows: [["0", "0", "1"], ["0", "1", "0"], ["1", "0", "0"], ["1", "1", "0"]],
+      matchRow: (st, row) => String(st.switches.SW1) === row[0] && String(st.switches.SW2) === row[1],
+    },
+  },
+
+  {
+    id: "dit1_demorgan",
+    panel: "DIT1",
+    title: "DIT-I: Boolean Law — De Morgan (A·B)' = A' + B'",
+    summary:
+      "Builds LHS (A·B)' on IC 7400 (→ L1) and RHS A' + B' on IC 7404 + IC 7432 (→ L2) side-by-side so you can verify L1 = L2 for all 4 inputs!",
+    tip: "Toggle SW1 (A) and SW2 (B) — L1 (LHS) and L2 (RHS) always match!",
+    checks: [
+      { label: "LHS (A·B)': SW1→12, SW2→1, Out 13 → L1", a: "DIT1_13", b: "R_L1", hint: ["DIT1_13", "R_L1"] },
+      { label: "A' (7404): SW1 → 58, Out 47 → 16", a: "DIT1_47", b: "DIT1_16", hint: ["DIT1_47", "DIT1_16"] },
+      { label: "B' (7404): SW2 → 59, Out 48 → 5", a: "DIT1_48", b: "DIT1_5", hint: ["DIT1_48", "DIT1_5"] },
+      { label: "RHS (A'+B'): 7432 Out 17 → L2", a: "DIT1_17", b: "R_L2", hint: ["DIT1_17", "R_L2"] },
+    ],
+    autoWires: [
+      ["SW1", "DIT1_12", "#2563eb"], ["SW2", "DIT1_1", "#16a34a"], ["DIT1_13", "R_L1", "#ef4444"],
+      ["SW1", "DIT1_58", "#2563eb"], ["SW2", "DIT1_59", "#16a34a"],
+      ["DIT1_47", "DIT1_16", "#f97316"], ["DIT1_48", "DIT1_5", "#eab308"], ["DIT1_17", "R_L2", "#9333ea"],
+    ],
+    table: {
+      headers: ["A", "B", "LHS (L1)", "RHS (L2)"],
+      rows: [["0", "0", "1", "1"], ["0", "1", "1", "1"], ["1", "0", "1", "1"], ["1", "1", "0", "0"]],
+      matchRow: (st, row) => String(st.switches.SW1) === row[0] && String(st.switches.SW2) === row[1],
+    },
+  },
+
+  {
+    id: "dit1_consensus",
+    panel: "DIT1",
+    title: "DIT-I: Boolean Law — Consensus Theorem",
+    summary:
+      "Verifies A·B + A'·C + B·C (LHS → L1) = A·B + A'·C (RHS → L2) using IC 7404, 3 AND gates (7408), and 2 OR gates (7432)!",
+    tip: "Test all 8 combinations of SW1 (A), SW2 (B), SW3 (C) — L1 and L2 match on every single row!",
+    checks: [
+      { label: "A' (7404): SW1 → 58 (Out 47)", a: "SW1", b: "DIT1_58", hint: ["SW1", "DIT1_58"] },
+      { label: "A·B (7408 G1): 103 → 7432 G1 (16)", a: "DIT1_103", b: "DIT1_16", hint: ["DIT1_103", "DIT1_16"] },
+      { label: "A'·C (7408 G2): 93 → 7432 G1 (5)", a: "DIT1_93", b: "DIT1_5", hint: ["DIT1_93", "DIT1_5"] },
+      { label: "RHS Out: 7432 G1 (17) → L2", a: "DIT1_17", b: "R_L2", hint: ["DIT1_17", "R_L2"] },
+      { label: "LHS Out (RHS + B·C): 7432 G2 (7) → L1", a: "DIT1_7", b: "R_L1", hint: ["DIT1_7", "R_L1"] },
+    ],
+    autoWires: [
+      ["SW1", "DIT1_58", "#2563eb"],
+      ["SW1", "DIT1_91", "#2563eb"], ["SW2", "DIT1_102", "#16a34a"],
+      ["DIT1_47", "DIT1_104", "#f97316"], ["SW3", "DIT1_92", "#eab308"],
+      ["SW2", "DIT1_128", "#16a34a"], ["SW3", "DIT1_116", "#eab308"],
+      ["DIT1_103", "DIT1_16", "#ef4444"], ["DIT1_93", "DIT1_5", "#f97316"], ["DIT1_17", "R_L2", "#9333ea"],
+      ["DIT1_17", "DIT1_6", "#9333ea"], ["DIT1_117", "DIT1_18", "#1e293b"], ["DIT1_7", "R_L1", "#ef4444"],
+    ],
+    table: {
+      headers: ["A B C", "LHS (L1)", "RHS (L2)"],
+      rows: [
+        ["0 0 0", "0", "0"], ["0 0 1", "1", "1"], ["0 1 0", "0", "0"], ["0 1 1", "1", "1"],
+        ["1 0 0", "0", "0"], ["1 0 1", "0", "0"], ["1 1 0", "1", "1"], ["1 1 1", "1", "1"],
+      ],
+      matchRow: (st, row) => `${st.switches.SW1} ${st.switches.SW2} ${st.switches.SW3}` === row[0],
+    },
+  },
 ];
