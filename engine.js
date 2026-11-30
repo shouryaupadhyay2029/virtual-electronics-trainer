@@ -62,7 +62,24 @@ window.TrainerEngine = (function () {
         P13: [],
         P15: [],
         P26: [],
+        DIT1: [],
       },
+
+      // DIT-I internal IC states (two 7476s, one 7495, one 7490, combinational latch cache)
+      dit1: {
+        jk: [0, 0, 0, 0], // L1, L2, R1, R2
+        prevJkClk: [0, 0, 0, 0],
+        sr95: [0, 0, 0, 0],
+        prev95Ck1: 0,
+        prev95Ck2: 0,
+        cnt90Qa: 0,
+        cnt90Mod5: 0, // 0..4 -> Qb, Qc, Qd
+        prev90A: 0,
+        prev90B: 0,
+        gates: {}, // Cached combinational outputs across relaxation passes
+      },
+
+      rackLeds: { R_L1: false, R_L2: false, R_L3: false, R_L4: false },
 
       // Panel P15 status snapshot for live truth tables
       p15Status: {
@@ -147,6 +164,14 @@ window.TrainerEngine = (function () {
         // Hi (9..16) + Ext +5V (57) + Rack +5V
         ["P15_9", "P15_10", "P15_11", "P15_12", "P15_13", "P15_14", "P15_15", "P15_16", "P15_57", "R_VCC"].forEach((s) =>
           dsu.union("RAIL_VCC", s)
+        );
+      } else if (panelId === "DIT1") {
+        // DIT-I ICs have internal +5V & GND rails brought out at each IC's V+ and G pins
+        ["DIT1_24", "DIT1_28", "DIT1_10", "DIT1_69", "DIT1_83", "DIT1_56", "DIT1_114", "DIT1_118", "DIT1_100", "R_VCC"].forEach((s) =>
+          dsu.union("RAIL_VCC", s)
+        );
+        ["DIT1_15", "DIT1_19", "DIT1_33", "DIT1_61", "DIT1_64", "DIT1_89", "DIT1_105", "DIT1_109", "DIT1_123", "R_GND"].forEach((s) =>
+          dsu.union("RAIL_GND", s)
         );
       } else {
         // P26 rails
@@ -559,6 +584,14 @@ window.TrainerEngine = (function () {
             : `${sign}${abs.toFixed(2)}`;
       }
 
+      // Rack Logic Indicators (DIO-I L1..L4 — available on all panels!)
+      state.rackLeds = {
+        R_L1: nets.isDriven("R_L1") && nets.getLogic("R_L1", 0) === 1,
+        R_L2: nets.isDriven("R_L2") && nets.getLogic("R_L2", 0) === 1,
+        R_L3: nets.isDriven("R_L3") && nets.getLogic("R_L3", 0) === 1,
+        R_L4: nets.isDriven("R_L4") && nets.getLogic("R_L4", 0) === 1,
+      };
+
       // Record logic & voltage per socket for hover tooltips / UI highlights
       state.socketLogic = {};
       state.socketVoltages = {};
@@ -749,9 +782,168 @@ window.TrainerEngine = (function () {
       return nets;
     }
 
+    function solveDIT1() {
+      const dsu = buildBaseDSU("DIT1", null);
+      const warningsSet = new Set();
+      const d = state.dit1;
+
+      const gateSpecs = [
+        // 7400 Quad NAND
+        { out: "DIT1_13", a: "DIT1_12", b: "DIT1_1", op: "nand", lbl: "7400 Y1" },
+        { out: "DIT1_3", a: "DIT1_2", b: "DIT1_14", op: "nand", lbl: "7400 Y2" },
+        { out: "DIT1_27", a: "DIT1_38", b: "DIT1_26", op: "nand", lbl: "7400 Y3" },
+        { out: "DIT1_37", a: "DIT1_25", b: "DIT1_36", op: "nand", lbl: "7400 Y4" },
+        // 7432 Quad OR
+        { out: "DIT1_17", a: "DIT1_16", b: "DIT1_5", op: "or", lbl: "7432 Y1" },
+        { out: "DIT1_7", a: "DIT1_6", b: "DIT1_18", op: "or", lbl: "7432 Y2" },
+        { out: "DIT1_31", a: "DIT1_42", b: "DIT1_30", op: "or", lbl: "7432 Y3" },
+        { out: "DIT1_41", a: "DIT1_29", b: "DIT1_40", op: "or", lbl: "7432 Y4" },
+        // 7404 Hex NOT
+        { out: "DIT1_47", a: "DIT1_58", op: "not", lbl: "7404 Y1" },
+        { out: "DIT1_48", a: "DIT1_59", op: "not", lbl: "7404 Y2" },
+        { out: "DIT1_49", a: "DIT1_60", op: "not", lbl: "7404 Y3" },
+        { out: "DIT1_72", a: "DIT1_82", op: "not", lbl: "7404 Y4" },
+        { out: "DIT1_71", a: "DIT1_81", op: "not", lbl: "7404 Y5" },
+        { out: "DIT1_70", a: "DIT1_80", op: "not", lbl: "7404 Y6" },
+        // 7408 Quad AND
+        { out: "DIT1_103", a: "DIT1_102", b: "DIT1_91", op: "and", lbl: "7408 Y1" },
+        { out: "DIT1_93", a: "DIT1_92", b: "DIT1_104", op: "and", lbl: "7408 Y2" },
+        { out: "DIT1_117", a: "DIT1_116", b: "DIT1_128", op: "and", lbl: "7408 Y3" },
+        { out: "DIT1_127", a: "DIT1_126", b: "DIT1_115", op: "and", lbl: "7408 Y4" },
+        // 7486 Quad XOR
+        { out: "DIT1_107", a: "DIT1_106", b: "DIT1_95", op: "xor", lbl: "7486 Y1" },
+        { out: "DIT1_97", a: "DIT1_96", b: "DIT1_108", op: "xor", lbl: "7486 Y2" },
+        { out: "DIT1_121", a: "DIT1_120", b: "DIT1_132", op: "xor", lbl: "7486 Y3" },
+        { out: "DIT1_131", a: "DIT1_130", b: "DIT1_119", op: "xor", lbl: "7486 Y4" },
+      ];
+
+      const jkSpecs = [
+        // Left 7476: FF1 & FF2
+        { ck: "DIT1_8", pr: "DIT1_20", cr: "DIT1_9", j: "DIT1_21", k: "DIT1_43", q: "DIT1_32", qb: "DIT1_44", lbl: "7476-L1" },
+        { ck: "DIT1_22", pr: "DIT1_11", cr: "DIT1_23", j: "DIT1_35", k: "DIT1_45", q: "DIT1_34", qb: "DIT1_46", lbl: "7476-L2" },
+        // Right 7476: FF1 & FF2
+        { ck: "DIT1_98", pr: "DIT1_110", cr: "DIT1_99", j: "DIT1_111", k: "DIT1_133", q: "DIT1_122", qb: "DIT1_134", lbl: "7476-R1" },
+        { ck: "DIT1_112", pr: "DIT1_101", cr: "DIT1_113", j: "DIT1_125", k: "DIT1_135", q: "DIT1_124", qb: "DIT1_136", lbl: "7476-R2" },
+      ];
+
+      let nets = null;
+      for (let pass = 0; pass < 8; pass++) {
+        const drivers = getBaseRackDrivers();
+
+        // Combinational gate outputs
+        for (const g of gateSpecs) {
+          const val = d.gates[g.out] ?? 0;
+          drivers.push({ node: g.out, v: val ? 5 : 0, label: g.lbl });
+        }
+
+        // Two 7476 outputs
+        jkSpecs.forEach((s, i) => {
+          drivers.push({ node: s.q, v: d.jk[i] ? 5 : 0, label: `${s.lbl} Q` });
+          drivers.push({ node: s.qb, v: d.jk[i] ? 0 : 5, label: `${s.lbl} Q'` });
+        });
+
+        // 7495 Shift Register outputs
+        drivers.push({ node: "DIT1_94", v: d.sr95[0] ? 5 : 0, label: "7495 Qa" });
+        drivers.push({ node: "DIT1_73", v: d.sr95[1] ? 5 : 0, label: "7495 Qb" });
+        drivers.push({ node: "DIT1_84", v: d.sr95[2] ? 5 : 0, label: "7495 Qc" });
+        drivers.push({ node: "DIT1_74", v: d.sr95[3] ? 5 : 0, label: "7495 Qd" });
+
+        // 7490 Decade Counter outputs (Qa=88, Qb=79, Qc=90, Qd=78)
+        const qa90 = d.cnt90Qa;
+        const qb90 = (d.cnt90Mod5 >> 0) & 1;
+        const qc90 = (d.cnt90Mod5 >> 1) & 1;
+        const qd90 = (d.cnt90Mod5 >> 2) & 1;
+        drivers.push({ node: "DIT1_88", v: qa90 ? 5 : 0, label: "7490 Qa" });
+        drivers.push({ node: "DIT1_79", v: qb90 ? 5 : 0, label: "7490 Qb" });
+        drivers.push({ node: "DIT1_90", v: qc90 ? 5 : 0, label: "7490 Qc" });
+        drivers.push({ node: "DIT1_78", v: qd90 ? 5 : 0, label: "7490 Qd" });
+
+        nets = resolveNets(dsu, drivers);
+        if (pass === 7) {
+          nets.shortWarnings.forEach((w) => warningsSet.add(w));
+        }
+
+        // 1. Evaluate all combinational logic gates (7400, 7432, 7404, 7408, 7486)
+        for (const g of gateSpecs) {
+          const va = nets.getLogic(g.a, 0);
+          const vb = g.b ? nets.getLogic(g.b, 0) : 0;
+          let y = 0;
+          if (g.op === "nand") y = va && vb ? 0 : 1;
+          else if (g.op === "or") y = va || vb ? 1 : 0;
+          else if (g.op === "and") y = va && vb ? 1 : 0;
+          else if (g.op === "xor") y = va ^ vb;
+          else if (g.op === "not") y = va ? 0 : 1;
+          d.gates[g.out] = y;
+        }
+
+        // 2. Evaluate four 7476 JK Flip-Flops (sample synchronously on falling edge)
+        const nextJk = [...d.jk];
+        jkSpecs.forEach((s, i) => {
+          const pr = nets.getLogic(s.pr, 1);
+          const cr = nets.getLogic(s.cr, 1);
+          const ck = nets.getLogic(s.ck, 0);
+          if (pr === 0) nextJk[i] = 1;
+          else if (cr === 0) nextJk[i] = 0;
+          else if (d.prevJkClk[i] === 1 && ck === 0) {
+            const j = nets.getLogic(s.j, 1);
+            const k = nets.getLogic(s.k, 1);
+            if (j === 0 && k === 1) nextJk[i] = 0;
+            else if (j === 1 && k === 0) nextJk[i] = 1;
+            else if (j === 1 && k === 1) nextJk[i] = 1 - d.jk[i];
+          }
+          d.prevJkClk[i] = ck;
+        });
+        d.jk = nextJk;
+
+        // 3. Evaluate 7495 Shift Register
+        const mode95 = nets.getLogic("DIT1_52", 0);
+        const ck1 = nets.getLogic("DIT1_85", 0);
+        const ck2 = nets.getLogic("DIT1_75", 0);
+        if (mode95 === 0 && d.prev95Ck1 === 1 && ck1 === 0) {
+          const ser = nets.getLogic("DIT1_50", 0);
+          d.sr95 = [ser, d.sr95[0], d.sr95[1], d.sr95[2]];
+        } else if (mode95 === 1 && d.prev95Ck2 === 1 && ck2 === 0) {
+          d.sr95 = [
+            nets.getLogic("DIT1_39", 0),
+            nets.getLogic("DIT1_62", 0),
+            nets.getLogic("DIT1_51", 0),
+            nets.getLogic("DIT1_63", 0),
+          ];
+        }
+        d.prev95Ck1 = ck1;
+        d.prev95Ck2 = ck2;
+
+        // 4. Evaluate 7490 Decade Counter (÷2 + ÷5)
+        const r01 = nets.getLogic("DIT1_66", 0);
+        const r02 = nets.getLogic("DIT1_55", 0);
+        const r91 = nets.getLogic("DIT1_68", 0);
+        const r92 = nets.getLogic("DIT1_57", 0);
+        const cka = nets.getLogic("DIT1_87", 0);
+        const ckb = nets.getLogic("DIT1_54", 0);
+
+        if (r91 === 1 && r92 === 1) {
+          d.cnt90Qa = 1;
+          d.cnt90Mod5 = 4; // 1001 = 9
+        } else if (r01 === 1 && r02 === 1) {
+          d.cnt90Qa = 0;
+          d.cnt90Mod5 = 0; // 0000 = 0
+        } else {
+          if (d.prev90A === 1 && cka === 0) d.cnt90Qa = 1 - d.cnt90Qa;
+          if (d.prev90B === 1 && ckb === 0) d.cnt90Mod5 = (d.cnt90Mod5 + 1) % 5;
+        }
+        d.prev90A = cka;
+        d.prev90B = ckb;
+      }
+
+      state.leds = {};
+      updateRackInstruments(nets, warningsSet);
+      return nets;
+    }
+
     function solve() {
       if (!state.powerOn) {
         state.leds = {};
+        state.rackLeds = { R_L1: false, R_L2: false, R_L3: false, R_L4: false };
         state.segDigits = { d4: "", d3: "" };
         state.dpmText = "";
         state.dpmWave = null;
@@ -762,6 +954,8 @@ window.TrainerEngine = (function () {
         solveP13();
       } else if (state.activePanel === "P15") {
         solveP15();
+      } else if (state.activePanel === "DIT1") {
+        solveDIT1();
       } else {
         solveP26();
       }

@@ -73,6 +73,7 @@
   /* -------------------- 2. RENDER CENTER PANEL (P13 / P26) -------------------- */
   function renderActivePanel() {
     const panel = window.TRAINER_PANELS[engine.state.activePanel];
+    panelSurfaceEl.classList.toggle("compact-sockets", !!panel.compactSockets);
     panelSurfaceEl.innerHTML = panel.buildSvg();
 
     // Render interactive sockets
@@ -217,6 +218,8 @@
     if (id.startsWith("P13_")) return `P13 Pin ${id.slice(4)}`;
     if (id.startsWith("P15_")) return `P15 Pin ${id.slice(4)}`;
     if (id.startsWith("P26_")) return `P26 Pin ${id.slice(4)}`;
+    if (id.startsWith("DIT1_")) return `DIT-I Pin ${id.slice(5)}`;
+    if (id.startsWith("R_L")) return `Indicator ${id.slice(2)}`;
     if (id === "R_CLK") return "TTL CLK O/P";
     if (id === "R_VCC") return "Rack +5V";
     if (id === "R_GND") return "Rack GND";
@@ -572,6 +575,12 @@
     // DPM Screen
     dpmScreenEl.textContent = st.powerOn ? st.dpmText : "";
     dpmScreenEl.classList.toggle("off", !st.powerOn);
+
+    // Left Rack Logic Indicators (DIO-I L1..L4)
+    ["R_L1", "R_L2", "R_L3", "R_L4"].forEach((lid) => {
+      const el = document.getElementById(`led-${lid}`);
+      if (el) el.classList.toggle("on", !!st.rackLeds[lid]);
+    });
 
     // Panel LEDs
     const panel = window.TRAINER_PANELS[st.activePanel];

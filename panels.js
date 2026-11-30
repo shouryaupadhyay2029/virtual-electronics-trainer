@@ -977,6 +977,353 @@ window.TRAINER_PANELS = (function () {
     return s;
   }
 
+  /* ========================= PANEL DIT1 (DIGITAL IC TRAINER I) ========================= */
+  // Helper to lay out a standard 14-pin or 16-pin DIP IC with alternating inner/outer sockets
+  function buildDit1Definition() {
+    const sockets = [];
+    const ics = [
+      // Column 1 (cx = 122)
+      {
+        name: "7400",
+        sub: "Quad NAND",
+        cx: 122,
+        topY: 32,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "A1", num: "12", outer: false },
+          { pin: 2, lbl: "B1", num: "1", outer: true },
+          { pin: 3, lbl: "Y1", num: "13", outer: false },
+          { pin: 4, lbl: "A2", num: "2", outer: true },
+          { pin: 5, lbl: "B2", num: "14", outer: false },
+          { pin: 6, lbl: "Y2", num: "3", outer: true },
+          { pin: 7, lbl: "G", num: "15", outer: false },
+        ],
+        right: [
+          { pin: 14, lbl: "V+", num: "24", outer: false },
+          { pin: 13, lbl: "B4", num: "36", outer: true },
+          { pin: 12, lbl: "A4", num: "25", outer: false },
+          { pin: 11, lbl: "Y4", num: "37", outer: true },
+          { pin: 10, lbl: "B3", num: "26", outer: false },
+          { pin: 9, lbl: "A3", num: "38", outer: true },
+          { pin: 8, lbl: "Y3", num: "27", outer: false },
+        ],
+      },
+      {
+        name: "7432",
+        sub: "Quad OR",
+        cx: 122,
+        topY: 184,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "A1", num: "16", outer: false },
+          { pin: 2, lbl: "B1", num: "5", outer: true },
+          { pin: 3, lbl: "Y1", num: "17", outer: false },
+          { pin: 4, lbl: "A2", num: "6", outer: true },
+          { pin: 5, lbl: "B2", num: "18", outer: false },
+          { pin: 6, lbl: "Y2", num: "7", outer: true },
+          { pin: 7, lbl: "G", num: "19", outer: false },
+        ],
+        right: [
+          { pin: 14, lbl: "V+", num: "28", outer: false },
+          { pin: 13, lbl: "B4", num: "40", outer: true },
+          { pin: 12, lbl: "A4", num: "29", outer: false },
+          { pin: 11, lbl: "Y4", num: "41", outer: true },
+          { pin: 10, lbl: "B3", num: "30", outer: false },
+          { pin: 9, lbl: "A3", num: "42", outer: true },
+          { pin: 8, lbl: "Y3", num: "31", outer: false },
+        ],
+      },
+      {
+        name: "7476 (L)",
+        sub: "Dual JK FF",
+        cx: 122,
+        topY: 342,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "1CK", num: "8", outer: true },
+          { pin: 2, lbl: "1PR", num: "20", outer: false },
+          { pin: 3, lbl: "1CR", num: "9", outer: true },
+          { pin: 4, lbl: "1J", num: "21", outer: false },
+          { pin: 5, lbl: "V+", num: "10", outer: true },
+          { pin: 6, lbl: "2CK", num: "22", outer: false },
+          { pin: 7, lbl: "2PR", num: "11", outer: true },
+          { pin: 8, lbl: "2CR", num: "23", outer: false },
+        ],
+        right: [
+          { pin: 16, lbl: "1K", num: "43", outer: true },
+          { pin: 15, lbl: "Q1", num: "32", outer: false },
+          { pin: 14, lbl: "1/Q", num: "44", outer: true },
+          { pin: 13, lbl: "G", num: "33", outer: false },
+          { pin: 12, lbl: "K2", num: "45", outer: true },
+          { pin: 11, lbl: "Q2", num: "34", outer: false },
+          { pin: 10, lbl: "2/Q", num: "46", outer: true },
+          { pin: 9, lbl: "2J", num: "35", outer: false },
+        ],
+      },
+
+      // Column 2 (cx = 360)
+      {
+        name: "7404",
+        sub: "Hex NOT",
+        cx: 360,
+        topY: 32,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "A1", num: "58", outer: false },
+          { pin: 2, lbl: "Y1", num: "47", outer: true },
+          { pin: 3, lbl: "A2", num: "59", outer: false },
+          { pin: 4, lbl: "Y2", num: "48", outer: true },
+          { pin: 5, lbl: "A3", num: "60", outer: false },
+          { pin: 6, lbl: "Y3", num: "49", outer: true },
+          { pin: 7, lbl: "G", num: "61", outer: false },
+        ],
+        right: [
+          { pin: 14, lbl: "V+", num: "69", outer: false },
+          { pin: 13, lbl: "A6", num: "80", outer: true },
+          { pin: 12, lbl: "Y6", num: "70", outer: false },
+          { pin: 11, lbl: "A5", num: "81", outer: true },
+          { pin: 10, lbl: "Y5", num: "71", outer: false },
+          { pin: 9, lbl: "A4", num: "82", outer: true },
+          { pin: 8, lbl: "Y4", num: "72", outer: false },
+        ],
+      },
+      {
+        name: "7495",
+        sub: "4-Bit SR",
+        cx: 360,
+        topY: 184,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "Ser", num: "50", outer: true },
+          { pin: 2, lbl: "A", num: "39", outer: false },
+          { pin: 3, lbl: "B", num: "62", outer: true },
+          { pin: 4, lbl: "C", num: "51", outer: false },
+          { pin: 5, lbl: "D", num: "63", outer: true },
+          { pin: 6, lbl: "Mod", num: "52", outer: false },
+          { pin: 7, lbl: "G", num: "64", outer: true },
+        ],
+        right: [
+          { pin: 14, lbl: "V+", num: "83", outer: true },
+          { pin: 13, lbl: "Qa", num: "94", outer: false },
+          { pin: 12, lbl: "Qb", num: "73", outer: true },
+          { pin: 11, lbl: "Qc", num: "84", outer: false },
+          { pin: 10, lbl: "Qd", num: "74", outer: true },
+          { pin: 9, lbl: "Ck1", num: "85", outer: false },
+          { pin: 8, lbl: "Ck2", num: "75", outer: true },
+        ],
+      },
+      {
+        name: "7490",
+        sub: "Decade Cnt",
+        cx: 360,
+        topY: 350,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "CKB", num: "54", outer: true },
+          { pin: 2, lbl: "R01", num: "66", outer: false },
+          { pin: 3, lbl: "R02", num: "55", outer: true },
+          { pin: 4, lbl: "NC", num: "67", outer: false },
+          { pin: 5, lbl: "V+", num: "56", outer: true },
+          { pin: 6, lbl: "R91", num: "68", outer: false },
+          { pin: 7, lbl: "R92", num: "57", outer: true },
+        ],
+        right: [
+          { pin: 14, lbl: "CKA", num: "87", outer: true },
+          { pin: 13, lbl: "NC", num: "77", outer: false },
+          { pin: 12, lbl: "Qa", num: "88", outer: true },
+          { pin: 11, lbl: "Qd", num: "78", outer: false },
+          { pin: 10, lbl: "G", num: "89", outer: true },
+          { pin: 9, lbl: "Qb", num: "79", outer: false },
+          { pin: 8, lbl: "Qc", num: "90", outer: true },
+        ],
+      },
+
+      // Column 3 (cx = 598)
+      {
+        name: "7408",
+        sub: "Quad AND",
+        cx: 598,
+        topY: 32,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "B1", num: "102", outer: false },
+          { pin: 2, lbl: "A1", num: "91", outer: true },
+          { pin: 3, lbl: "Y1", num: "103", outer: false },
+          { pin: 4, lbl: "B2", num: "92", outer: true },
+          { pin: 5, lbl: "A2", num: "104", outer: false },
+          { pin: 6, lbl: "Y2", num: "93", outer: true },
+          { pin: 7, lbl: "G", num: "105", outer: false },
+        ],
+        right: [
+          { pin: 14, lbl: "V+", num: "114", outer: false },
+          { pin: 13, lbl: "B4", num: "126", outer: true },
+          { pin: 12, lbl: "A4", num: "115", outer: false },
+          { pin: 11, lbl: "Y4", num: "127", outer: true },
+          { pin: 10, lbl: "B3", num: "116", outer: false },
+          { pin: 9, lbl: "A3", num: "128", outer: true },
+          { pin: 8, lbl: "Y3", num: "117", outer: false },
+        ],
+      },
+      {
+        name: "7486",
+        sub: "Quad XOR",
+        cx: 598,
+        topY: 184,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "B1", num: "106", outer: false },
+          { pin: 2, lbl: "A1", num: "95", outer: true },
+          { pin: 3, lbl: "Y1", num: "107", outer: false },
+          { pin: 4, lbl: "B2", num: "96", outer: true },
+          { pin: 5, lbl: "A2", num: "108", outer: false },
+          { pin: 6, lbl: "Y2", num: "97", outer: true },
+          { pin: 7, lbl: "G", num: "109", outer: false },
+        ],
+        right: [
+          { pin: 14, lbl: "V+", num: "118", outer: false },
+          { pin: 13, lbl: "B4", num: "130", outer: true },
+          { pin: 12, lbl: "A4", num: "119", outer: false },
+          { pin: 11, lbl: "Y4", num: "131", outer: true },
+          { pin: 10, lbl: "B3", num: "120", outer: false },
+          { pin: 9, lbl: "A3", num: "132", outer: true },
+          { pin: 8, lbl: "Y3", num: "121", outer: false },
+        ],
+      },
+      {
+        name: "7476 (R)",
+        sub: "Dual JK FF",
+        cx: 598,
+        topY: 342,
+        pinStep: 19,
+        left: [
+          { pin: 1, lbl: "1CK", num: "98", outer: true },
+          { pin: 2, lbl: "1PR", num: "110", outer: false },
+          { pin: 3, lbl: "1CR", num: "99", outer: true },
+          { pin: 4, lbl: "1J", num: "111", outer: false },
+          { pin: 5, lbl: "V+", num: "100", outer: true },
+          { pin: 6, lbl: "2CK", num: "112", outer: false },
+          { pin: 7, lbl: "2PR", num: "101", outer: true },
+          { pin: 8, lbl: "2CR", num: "113", outer: false },
+        ],
+        right: [
+          { pin: 16, lbl: "1K", num: "133", outer: true },
+          { pin: 15, lbl: "Q1", num: "122", outer: false },
+          { pin: 14, lbl: "1/Q", num: "134", outer: true },
+          { pin: 13, lbl: "G", num: "123", outer: false },
+          { pin: 12, lbl: "K2", num: "135", outer: true },
+          { pin: 11, lbl: "Q2", num: "124", outer: false },
+          { pin: 10, lbl: "2/Q", num: "136", outer: true },
+          { pin: 9, lbl: "2J", num: "125", outer: false },
+        ],
+      },
+    ];
+
+    const halfW = 34;
+    const innerDx = 54;
+    const outerDx = 88;
+
+    for (const ic of ics) {
+      ic.left.forEach((p, idx) => {
+        const y = ic.topY + idx * ic.pinStep;
+        const x = ic.cx - (p.outer ? outerDx : innerDx);
+        sockets.push({
+          id: `DIT1_${p.num}`,
+          num: p.num,
+          x,
+          y,
+          label: `${ic.name} Pin ${p.pin} (${p.lbl})`,
+          lx: x - 14,
+          ly: y - 5,
+          icX: ic.cx - halfW,
+          icY: y,
+        });
+      });
+      ic.right.forEach((p, idx) => {
+        const y = ic.topY + idx * ic.pinStep;
+        const x = ic.cx + (p.outer ? outerDx : innerDx);
+        sockets.push({
+          id: `DIT1_${p.num}`,
+          num: p.num,
+          x,
+          y,
+          label: `${ic.name} Pin ${p.pin} (${p.lbl})`,
+          lx: x + 15,
+          ly: y - 5,
+          icX: ic.cx + halfW,
+          icY: y,
+        });
+      });
+    }
+
+    function buildDit1Svg() {
+      let s = `<svg class="panel-svg" viewBox="0 0 720 540" xmlns="http://www.w3.org/2000/svg">`;
+      s += `<rect x="0" y="0" width="720" height="540" fill="#d8dce0"/>`;
+      // Subtle column dividers
+      s += `<g stroke="#b8c0c8" stroke-width="1" stroke-dasharray="4 3">
+        <line x1="241" y1="8" x2="241" y2="508"/>
+        <line x1="479" y1="8" x2="479" y2="508"/>
+      </g>`;
+
+      // Traces from each socket to its IC pin
+      s += `<g stroke="#1f2937" stroke-width="1.15" fill="none">`;
+      for (const sk of sockets) {
+        s += `<line x1="${sk.x}" y1="${sk.y}" x2="${sk.icX}" y2="${sk.icY}"/>`;
+      }
+      s += `</g>`;
+
+      // IC bodies + pin labels
+      for (const ic of ics) {
+        const rows = ic.left.length;
+        const boxTop = ic.topY - 12;
+        const boxH = (rows - 1) * ic.pinStep + 24;
+        const boxX = ic.cx - halfW;
+        s += `<rect x="${boxX}" y="${boxTop}" width="${halfW * 2}" height="${boxH}" rx="2" fill="#eceff2" stroke="#111827" stroke-width="1.4"/>`;
+        s += `<text x="${ic.cx}" y="${boxTop - 3}" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800" fill="#0f2f5c" text-anchor="middle">${ic.name} (${ic.sub})</text>`;
+
+        s += `<g font-family="Inter, Arial, sans-serif" font-size="7.8" font-weight="800" fill="#111827">`;
+        ic.left.forEach((p, idx) => {
+          const y = ic.topY + idx * ic.pinStep + 3;
+          s += `<text x="${boxX + 3}" y="${y}">${p.lbl}</text>`;
+        });
+        ic.right.forEach((p, idx) => {
+          const y = ic.topY + idx * ic.pinStep + 3;
+          s += `<text x="${boxX + halfW * 2 - 3}" y="${y}" text-anchor="end">${p.lbl}</text>`;
+        });
+        s += `</g>`;
+      }
+
+      // Socket numbers
+      s += `<g font-family="Inter, Arial, sans-serif" font-size="8.2" font-weight="800" fill="#111827" text-anchor="middle">`;
+      for (const sk of sockets) {
+        s += `<text x="${sk.lx}" y="${sk.ly + 2}">${sk.num}</text>`;
+      }
+      s += `</g>`;
+
+      // Footer title strip
+      s += `
+        <rect x="0" y="514" width="720" height="26" fill="#cbd5e1"/>
+        <line x1="0" y1="514" x2="720" y2="514" stroke="#1f2937" stroke-width="1.2"/>
+        <text x="540" y="531" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#0f2f5c" text-anchor="middle" letter-spacing="0.5">DIGITAL IC TRAINER I (DIT I) — 9 TTL ICs</text>
+        <text x="190" y="531" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#334155" text-anchor="middle">Connect outputs to Left Rack Logic Indicators (L1–L4) or 7-Seg Display</text>
+      `;
+      s += `</svg>`;
+      return s;
+    }
+
+    return {
+      id: "DIT1",
+      name: "Digital IC Trainer I (DIT I) — 9-IC Logic Board",
+      compactSockets: true,
+      sockets,
+      leds: [],
+      pots: [],
+      r2rSwitches: [],
+      buildSvg: buildDit1Svg,
+    };
+  }
+
+  const DIT1_PANEL = buildDit1Definition();
+
   return {
     P13: {
       id: "P13",
@@ -1005,5 +1352,6 @@ window.TRAINER_PANELS = (function () {
       r2rSwitches: P26_R2R_SWITCHES,
       buildSvg: buildP26Svg,
     },
+    DIT1: DIT1_PANEL,
   };
 })();

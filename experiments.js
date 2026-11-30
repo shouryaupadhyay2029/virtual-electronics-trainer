@@ -691,4 +691,179 @@ window.TRAINER_EXPERIMENTS = [
       },
     },
   },
+
+  /* ========================= PANEL DIT-I EXPERIMENTS ========================= */
+  {
+    id: "dit1_bin2gray",
+    panel: "DIT1",
+    title: "DIT-I: Binary to Gray Converter (IC 7486)",
+    summary:
+      "Uses 3 XOR gates of IC 7486! SW4–SW1 are Binary inputs (B3 B2 B1 B0), and Left Rack Indicators L4–L1 show Gray Code (G3=B3, G2=B3⊕B2, G1=B2⊕B1, G0=B1⊕B0).",
+    tip: "Toggle SW4 (B3), SW3 (B2), SW2 (B1), SW1 (B0) and watch L4–L1 output the exact 4-bit Gray code!",
+    checks: [
+      { label: "G3 (MSB): SW4 (B3) → L4", a: "SW4", b: "R_L4", hint: ["SW4", "R_L4"] },
+      { label: "XOR1 (G2=B3⊕B2): SW4→106, SW3→95, Y1(107)→L3", a: "SW4", b: "DIT1_106", hint: ["SW4", "DIT1_106"] },
+      { label: "XOR1 Input B2: SW3 → pin 95", a: "SW3", b: "DIT1_95", hint: ["SW3", "DIT1_95"] },
+      { label: "XOR1 Out G2: Y1 (107) → L3", a: "DIT1_107", b: "R_L3", hint: ["DIT1_107", "R_L3"] },
+      { label: "XOR2 (G1=B2⊕B1): SW3→96, SW2→108, Y2(97)→L2", a: "SW3", b: "DIT1_96", hint: ["SW3", "DIT1_96"] },
+      { label: "XOR2 Input B1: SW2 → pin 108", a: "SW2", b: "DIT1_108", hint: ["SW2", "DIT1_108"] },
+      { label: "XOR2 Out G1: Y2 (97) → L2", a: "DIT1_97", b: "R_L2", hint: ["DIT1_97", "R_L2"] },
+      { label: "XOR3 (G0=B1⊕B0): SW2→120, SW1→132, Y3(121)→L1", a: "SW2", b: "DIT1_120", hint: ["SW2", "DIT1_120"] },
+      { label: "XOR3 Input B0: SW1 → pin 132", a: "SW1", b: "DIT1_132", hint: ["SW1", "DIT1_132"] },
+      { label: "XOR3 Out G0: Y3 (121) → L1", a: "DIT1_121", b: "R_L1", hint: ["DIT1_121", "R_L1"] },
+    ],
+    autoWires: [
+      ["SW4", "R_L4", "#ef4444"],
+      ["SW4", "DIT1_106", "#ef4444"],
+      ["SW3", "DIT1_95", "#f97316"],
+      ["DIT1_107", "R_L3", "#f97316"],
+      ["SW3", "DIT1_96", "#eab308"],
+      ["SW2", "DIT1_108", "#16a34a"],
+      ["DIT1_97", "R_L2", "#16a34a"],
+      ["SW2", "DIT1_120", "#2563eb"],
+      ["SW1", "DIT1_132", "#9333ea"],
+      ["DIT1_121", "R_L1", "#2563eb"],
+    ],
+    table: {
+      headers: ["Binary (SW4..1)", "Gray (L4..L1)"],
+      rows: [
+        ["0000", "0000"], ["0001", "0001"], ["0010", "0011"], ["0011", "0010"],
+        ["0100", "0110"], ["0101", "0111"], ["0110", "0101"], ["0111", "0100"],
+        ["1000", "1100"], ["1001", "1101"], ["1010", "1111"], ["1011", "1110"],
+        ["1100", "1010"], ["1101", "1011"], ["1110", "1001"], ["1111", "1000"],
+      ],
+      matchRow: (st, row) => {
+        const b = `${st.switches.SW4}${st.switches.SW3}${st.switches.SW2}${st.switches.SW1}`;
+        return b === row[0];
+      },
+    },
+  },
+
+  {
+    id: "dit1_gray2bin",
+    panel: "DIT1",
+    title: "DIT-I: Gray to Binary Converter (IC 7486)",
+    summary:
+      "Cascades 3 XOR gates of IC 7486: B3 = G3, B2 = B3 ⊕ G2, B1 = B2 ⊕ G1, B0 = B1 ⊕ G0. Inputs SW4–SW1 are Gray (G3..G0); L4–L1 show Binary (B3..B0)!",
+    tip: "Notice each XOR output feeds into the next XOR gate's input (cascaded chain)!",
+    checks: [
+      { label: "B3 (MSB): SW4 (G3) → L4", a: "SW4", b: "R_L4", hint: ["SW4", "R_L4"] },
+      { label: "B2 = B3 ⊕ G2: SW4→106, SW3→95, Y1(107)→L3", a: "SW4", b: "DIT1_106", hint: ["SW4", "DIT1_106"] },
+      { label: "G2 Input: SW3 → pin 95", a: "SW3", b: "DIT1_95", hint: ["SW3", "DIT1_95"] },
+      { label: "B2 Output: Y1 (107) → L3", a: "DIT1_107", b: "R_L3", hint: ["DIT1_107", "R_L3"] },
+      { label: "Cascade B2 → XOR2: Y1 (107) → pin 96", a: "DIT1_107", b: "DIT1_96", hint: ["DIT1_107", "DIT1_96"] },
+      { label: "G1 Input: SW2 → pin 108", a: "SW2", b: "DIT1_108", hint: ["SW2", "DIT1_108"] },
+      { label: "B1 Output: Y2 (97) → L2", a: "DIT1_97", b: "R_L2", hint: ["DIT1_97", "R_L2"] },
+      { label: "Cascade B1 → XOR3: Y2 (97) → pin 120", a: "DIT1_97", b: "DIT1_120", hint: ["DIT1_97", "DIT1_120"] },
+      { label: "G0 Input: SW1 → pin 132", a: "SW1", b: "DIT1_132", hint: ["SW1", "DIT1_132"] },
+      { label: "B0 Output: Y3 (121) → L1", a: "DIT1_121", b: "R_L1", hint: ["DIT1_121", "R_L1"] },
+    ],
+    autoWires: [
+      ["SW4", "R_L4", "#ef4444"],
+      ["SW4", "DIT1_106", "#ef4444"],
+      ["SW3", "DIT1_95", "#f97316"],
+      ["DIT1_107", "R_L3", "#f97316"],
+      ["DIT1_107", "DIT1_96", "#eab308"],
+      ["SW2", "DIT1_108", "#16a34a"],
+      ["DIT1_97", "R_L2", "#16a34a"],
+      ["DIT1_97", "DIT1_120", "#2563eb"],
+      ["SW1", "DIT1_132", "#9333ea"],
+      ["DIT1_121", "R_L1", "#2563eb"],
+    ],
+    table: {
+      headers: ["Gray (SW4..1)", "Binary (L4..L1)"],
+      rows: [
+        ["0000", "0000"], ["0001", "0001"], ["0011", "0010"], ["0010", "0011"],
+        ["0110", "0100"], ["0111", "0101"], ["0101", "0110"], ["0100", "0111"],
+        ["1100", "1000"], ["1101", "1001"], ["1111", "1010"], ["1110", "1011"],
+        ["1010", "1100"], ["1011", "1101"], ["1001", "1110"], ["1000", "1111"],
+      ],
+      matchRow: (st, row) => {
+        const g = `${st.switches.SW4}${st.switches.SW3}${st.switches.SW2}${st.switches.SW1}`;
+        return g === row[0];
+      },
+    },
+  },
+
+  {
+    id: "dit1_gates",
+    panel: "DIT1",
+    title: "DIT-I: Basic Logic Gates (7400/7432/7408/7486)",
+    summary:
+      "Feeds SW1 (A) and SW2 (B) into NAND (7400), OR (7432), AND (7408), and XOR (7486) simultaneously—compare all 4 outputs live on L1–L4!",
+    tip: "L1 = NAND (7400), L2 = OR (7432), L3 = AND (7408), L4 = XOR (7486).",
+    checks: [
+      { label: "7400 NAND: SW1→12, SW2→1, Y1(13)→L1", a: "DIT1_13", b: "R_L1", hint: ["DIT1_13", "R_L1"] },
+      { label: "7432 OR: SW1→16, SW2→5, Y1(17)→L2", a: "DIT1_17", b: "R_L2", hint: ["DIT1_17", "R_L2"] },
+      { label: "7408 AND: SW1→91, SW2→102, Y1(103)→L3", a: "DIT1_103", b: "R_L3", hint: ["DIT1_103", "R_L3"] },
+      { label: "7486 XOR: SW1→95, SW2→106, Y1(107)→L4", a: "DIT1_107", b: "R_L4", hint: ["DIT1_107", "R_L4"] },
+    ],
+    autoWires: [
+      ["SW1", "DIT1_12", "#2563eb"], ["SW2", "DIT1_1", "#16a34a"], ["DIT1_13", "R_L1", "#ef4444"],
+      ["SW1", "DIT1_16", "#2563eb"], ["SW2", "DIT1_5", "#16a34a"], ["DIT1_17", "R_L2", "#f97316"],
+      ["SW1", "DIT1_91", "#2563eb"], ["SW2", "DIT1_102", "#16a34a"], ["DIT1_103", "R_L3", "#eab308"],
+      ["SW1", "DIT1_95", "#2563eb"], ["SW2", "DIT1_106", "#16a34a"], ["DIT1_107", "R_L4", "#9333ea"],
+    ],
+    table: {
+      headers: ["A", "B", "NAND (L1)", "OR (L2)", "AND (L3)", "XOR (L4)"],
+      rows: [
+        ["0", "0", "1", "0", "0", "0"],
+        ["0", "1", "1", "1", "0", "1"],
+        ["1", "0", "1", "1", "0", "1"],
+        ["1", "1", "0", "1", "1", "0"],
+      ],
+      matchRow: (st, row) =>
+        String(st.switches.SW1) === row[0] && String(st.switches.SW2) === row[1],
+    },
+  },
+
+  {
+    id: "dit1_7490",
+    panel: "DIT1",
+    title: "DIT-I: Decade / BCD Counter (IC 7490)",
+    summary:
+      "Cascades IC 7490's ÷2 (CKA 87 → Qa 88) into its ÷5 stage (CKB 54 → Qb 79, Qc 90, Qd 78) to make a native MOD-10 BCD counter driving L1–L4 and 7-Segment Digit 4!",
+    tip: "Press PSWB (Spacebar) or turn on Auto 1 Hz to watch Digit 4 count 0 → 9 → 0 automatically!",
+    checks: [
+      { label: "Clock to CKA: TTL CLK O/P → pin 87", a: "R_CLK", b: "DIT1_87", hint: ["R_CLK", "DIT1_87"] },
+      { label: "Cascade ÷2 to ÷5: Qa (88) → CKB (54)", a: "DIT1_88", b: "DIT1_54", hint: ["DIT1_88", "DIT1_54"] },
+      { label: "Disable Resets: R01(66), R02(55), R91(68), R92(57) → GND", a: "DIT1_66", b: "RAIL_GND", hint: ["DIT1_66", "DIT1_89"] },
+      { label: "Outputs Qa..Qd → L1..L4 (88→L1, 79→L2, 90→L3, 78→L4)", a: "DIT1_88", b: "R_L1", hint: ["DIT1_88", "R_L1"] },
+    ],
+    autoWires: [
+      ["R_CLK", "DIT1_87", "#eab308"],
+      ["DIT1_88", "DIT1_54", "#2563eb"],
+      ["DIT1_66", "DIT1_89", "#1e293b"],
+      ["DIT1_55", "DIT1_89", "#1e293b"],
+      ["DIT1_68", "DIT1_89", "#1e293b"],
+      ["DIT1_57", "DIT1_89", "#1e293b"],
+      ["DIT1_88", "R_L1", "#2563eb"],
+      ["DIT1_79", "R_L2", "#16a34a"],
+      ["DIT1_90", "R_L3", "#f97316"],
+      ["DIT1_78", "R_L4", "#ef4444"],
+      ["DIT1_88", "SEG_A4", "#2563eb"],
+      ["DIT1_79", "SEG_B4", "#16a34a"],
+      ["DIT1_90", "SEG_C4", "#f97316"],
+      ["DIT1_78", "SEG_D4", "#ef4444"],
+    ],
+    onAutoWire: (engine) => {
+      engine.state.dit1.cnt90Qa = 0;
+      engine.state.dit1.cnt90Mod5 = 0;
+      engine.solve();
+    },
+    table: {
+      headers: ["Count", "Qd", "Qc", "Qb", "Qa"],
+      rows: [
+        ["0", "0", "0", "0", "0"], ["1", "0", "0", "0", "1"],
+        ["2", "0", "0", "1", "0"], ["3", "0", "0", "1", "1"],
+        ["4", "0", "1", "0", "0"], ["5", "0", "1", "0", "1"],
+        ["6", "0", "1", "1", "0"], ["7", "0", "1", "1", "1"],
+        ["8", "1", "0", "0", "0"], ["9", "1", "0", "0", "1"],
+      ],
+      matchRow: (st, row) => {
+        const val = (st.dit1.cnt90Mod5 << 1) | st.dit1.cnt90Qa;
+        return String(val) === row[0];
+      },
+    },
+  },
 ];
