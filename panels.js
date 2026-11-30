@@ -706,6 +706,277 @@ window.TRAINER_PANELS = (function () {
     return s;
   }
 
+  /* ========================= PANEL P15 ========================= */
+  const P15_SOCKETS = [
+    // Hi-Lo Tags: Lo (GND) = 1..8, Hi (+5V) = 9..16
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n, i) => ({
+      id: `P15_${n}`,
+      num: String(n),
+      x: 42,
+      y: 88 + i * 54,
+      label: "LOW (GND / 0)",
+      lx: 42,
+      ly: 70 + i * 54,
+    })),
+    ...[9, 10, 11, 12, 13, 14, 15, 16].map((n, i) => ({
+      id: `P15_${n}`,
+      num: String(n),
+      x: 92,
+      y: 88 + i * 54,
+      label: "HIGH (+5V / 1)",
+      lx: 92,
+      ly: 70 + i * 54,
+    })),
+
+    // Ext. Power Supply
+    { id: "P15_57", num: "57", x: 268, y: 54, label: "EXT +5V", lx: 290, ly: 42 },
+    { id: "P15_58", num: "58", x: 326, y: 54, label: "EXT GND", lx: 306, ly: 42 },
+
+    // Half Adder / Subtractor (IC 7400 / IC 7404)
+    { id: "P15_17", num: "17", x: 148, y: 126, label: "Half Adder/Sub A", lx: 148, ly: 106 },
+    { id: "P15_18", num: "18", x: 148, y: 196, label: "Half Adder/Sub B", lx: 148, ly: 176 },
+    { id: "P15_19", num: "19", x: 148, y: 244, label: "Mode: Add (Jumper to 20)", lx: 130, ly: 226 },
+    { id: "P15_20", num: "20", x: 204, y: 262, label: "Mode Common (20->19 Add, 20->23 Sub)", lx: 226, ly: 246 },
+    { id: "P15_21", num: "21", x: 264, y: 126, label: "Sum / Difference (S/D)", lx: 264, ly: 148 },
+    { id: "P15_22", num: "22", x: 264, y: 196, label: "Carry / Borrow (C)", lx: 264, ly: 176 },
+    { id: "P15_23", num: "23", x: 264, y: 244, label: "Mode: Sub (Jumper to 20)", lx: 282, ly: 226 },
+
+    // Full Adder (IC 7483)
+    { id: "P15_24", num: "24", x: 148, y: 344, label: "Full Adder A", lx: 148, ly: 322 },
+    { id: "P15_25", num: "25", x: 148, y: 424, label: "Full Adder B", lx: 148, ly: 402 },
+    { id: "P15_26", num: "26", x: 204, y: 486, label: "Full Adder Cin", lx: 228, ly: 486 },
+    { id: "P15_27", num: "27", x: 264, y: 344, label: "Full Adder Sum", lx: 264, ly: 322 },
+    { id: "P15_28", num: "28", x: 264, y: 424, label: "Full Adder Carry Out (Co)", lx: 264, ly: 402 },
+
+    // Arithmetic Logic Unit (IC 74181)
+    { id: "P15_29", num: "29", x: 382, y: 82, label: "ALU A0 (LSB)", lx: 382, ly: 64 },
+    { id: "P15_37", num: "37", x: 432, y: 74, label: "ALU Cn (Carry-In, Active-LOW)", lx: 432, ly: 56 },
+    { id: "P15_38", num: "38", x: 492, y: 74, label: "ALU M (0=Arithmetic, 1=Logic)", lx: 492, ly: 56 },
+    { id: "P15_39", num: "39", x: 564, y: 82, label: "ALU G' (Generate)", lx: 564, ly: 64 },
+
+    { id: "P15_30", num: "30", x: 342, y: 118, label: "ALU A1", lx: 322, ly: 106 },
+    { id: "P15_31", num: "31", x: 386, y: 142, label: "ALU A2", lx: 366, ly: 132 },
+    { id: "P15_32", num: "32", x: 342, y: 170, label: "ALU A3 (MSB)", lx: 322, ly: 158 },
+    { id: "P15_33", num: "33", x: 386, y: 196, label: "ALU B0 (LSB)", lx: 366, ly: 184 },
+    { id: "P15_34", num: "34", x: 342, y: 222, label: "ALU B1", lx: 322, ly: 210 },
+    { id: "P15_35", num: "35", x: 386, y: 252, label: "ALU B2", lx: 366, ly: 240 },
+    { id: "P15_36", num: "36", x: 342, y: 274, label: "ALU B3 (MSB)", lx: 322, ly: 262 },
+
+    { id: "P15_43", num: "43", x: 616, y: 118, label: "ALU Cn+4 (Carry Out, Active-LOW)", lx: 640, ly: 118 },
+    { id: "P15_40", num: "40", x: 572, y: 142, label: "ALU P' (Propagate)", lx: 594, ly: 142 },
+    { id: "P15_44", num: "44", x: 620, y: 170, label: "ALU A=B Comparator", lx: 644, ly: 170 },
+    { id: "P15_41", num: "41", x: 576, y: 198, label: "ALU F0 (LSB Out)", lx: 600, ly: 198 },
+    { id: "P15_45", num: "45", x: 624, y: 224, label: "ALU F1 Out", lx: 648, ly: 224 },
+    { id: "P15_42", num: "42", x: 580, y: 252, label: "ALU F2 Out", lx: 604, ly: 252 },
+    { id: "P15_46", num: "46", x: 628, y: 274, label: "ALU F3 (MSB Out)", lx: 652, ly: 274 },
+
+    { id: "P15_47", num: "47", x: 394, y: 306, label: "ALU S3 (MSB Select)", lx: 372, ly: 312 },
+    { id: "P15_48", num: "48", x: 444, y: 306, label: "ALU S2 Select", lx: 466, ly: 312 },
+    { id: "P15_49", num: "49", x: 498, y: 306, label: "ALU S1 Select", lx: 520, ly: 312 },
+    { id: "P15_50", num: "50", x: 552, y: 306, label: "ALU S0 (LSB Select)", lx: 576, ly: 312 },
+
+    // Lamp Driver (IC 7404 — 6 LEDs L1..L6)
+    { id: "P15_51", num: "51", x: 344, y: 354, label: "Lamp Driver I1 (L1)", lx: 322, ly: 354 },
+    { id: "P15_52", num: "52", x: 404, y: 382, label: "Lamp Driver I2 (L2)", lx: 382, ly: 382 },
+    { id: "P15_53", num: "53", x: 344, y: 412, label: "Lamp Driver I3 (L3)", lx: 322, ly: 412 },
+    { id: "P15_54", num: "54", x: 404, y: 440, label: "Lamp Driver I4 (L4)", lx: 382, ly: 440 },
+    { id: "P15_55", num: "55", x: 344, y: 468, label: "Lamp Driver I5 (L5)", lx: 322, ly: 468 },
+    { id: "P15_56", num: "56", x: 404, y: 494, label: "Lamp Driver I6 (L6)", lx: 382, ly: 494 },
+  ];
+
+  const P15_LEDS = [
+    { id: "P15_L1", label: "L1", x: 562, y: 374 },
+    { id: "P15_L2", label: "L2", x: 614, y: 392 },
+    { id: "P15_L3", label: "L3", x: 562, y: 410 },
+    { id: "P15_L4", label: "L4", x: 614, y: 428 },
+    { id: "P15_L5", label: "L5", x: 562, y: 446 },
+    { id: "P15_L6", label: "L6", x: 614, y: 466 },
+  ];
+
+  function buildP15Svg() {
+    let s = `<svg class="panel-svg" viewBox="0 0 720 540" xmlns="http://www.w3.org/2000/svg">`;
+    // Background color zones matching Panel P15 photo
+    s += `
+      <rect x="0" y="0" width="124" height="512" fill="#9ec0d9"/>
+      <rect x="124" y="0" width="170" height="292" fill="#d3d6d2"/>
+      <rect x="234" y="0" width="118" height="84" fill="#d3b2cb"/>
+      <rect x="124" y="292" width="170" height="220" fill="#d3b2cb"/>
+      <rect x="352" y="0" width="368" height="328" fill="#82b886"/>
+      <rect x="294" y="84" width="58" height="244" fill="#82b886"/>
+      <rect x="294" y="328" width="426" height="184" fill="#9ec0d9"/>
+      <rect x="0" y="512" width="720" height="28" fill="#9ec0d9"/>
+    `;
+
+    // Section borders
+    s += `
+      <g stroke="#1f2937" stroke-width="1.3" fill="none">
+        <line x1="124" y1="0" x2="124" y2="512"/>
+        <line x1="234" y1="0" x2="234" y2="84"/>
+        <line x1="234" y1="84" x2="352" y2="84"/>
+        <line x1="352" y1="0" x2="352" y2="84"/>
+        <line x1="294" y1="84" x2="294" y2="512"/>
+        <line x1="124" y1="292" x2="294" y2="292"/>
+        <line x1="294" y1="328" x2="720" y2="328"/>
+        <line x1="0" y1="512" x2="720" y2="512"/>
+      </g>
+    `;
+
+    // Titles
+    s += `
+      <g font-family="Inter, Arial, sans-serif" font-weight="800" fill="#111827" text-anchor="middle">
+        <text x="67" y="24" font-size="11">Hi-Lo Tags</text>
+        <text x="42" y="50" font-size="10">Lo</text>
+        <text x="92" y="50" font-size="10">Hi</text>
+        <text x="178" y="64" font-size="11">Half Adder/</text>
+        <text x="178" y="77" font-size="11">Subtractor</text>
+        <text x="293" y="18" font-size="10" fill="#7c1d3d">Ext.</text>
+        <text x="293" y="30" font-size="10" fill="#7c1d3d">Power Supply</text>
+        <text x="206" y="310" font-size="11">Full Adder</text>
+        <text x="492" y="24" font-size="12">Arithmetic Logic Unit (ALU)</text>
+        <text x="588" y="352" font-size="11">Lamp Driver</text>
+        <text x="360" y="530" font-size="12" fill="#0f2f5c" letter-spacing="0.4">HALF/FULL ADDER, SUBTRACTOR, ALU EXPERIMENT PANEL / P15</text>
+      </g>
+    `;
+
+    // Hi-Lo Tag vertical rails + Power Supply
+    s += `
+      <g stroke="#111827" stroke-width="1.3" fill="none">
+        <line x1="42" y1="88" x2="42" y2="466"/>
+        <line x1="92" y1="88" x2="92" y2="466"/>
+        <line x1="326" y1="54" x2="326" y2="73"/>
+        <line x1="318" y1="73" x2="334" y2="73"/>
+        <line x1="321" y1="76" x2="331" y2="76"/>
+      </g>
+      <text x="268" y="76" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800" fill="#111827" text-anchor="middle">+5V</text>
+    `;
+
+    // Half Adder / Subtractor IC Box + red dashed arrows (20->19 Add, 20->23 Sub)
+    s += `
+      <g stroke="#111827" stroke-width="1.3" fill="none">
+        <rect x="174" y="106" width="66" height="122" fill="#dfe2de"/>
+        <line x1="148" y1="126" x2="174" y2="126"/>
+        <line x1="148" y1="196" x2="174" y2="196"/>
+        <line x1="240" y1="126" x2="264" y2="126"/>
+        <line x1="240" y1="196" x2="264" y2="196"/>
+        <polyline points="148,244 148,216 174,216"/>
+        <line x1="204" y1="228" x2="204" y2="262"/>
+        <polyline points="264,244 264,216 240,216"/>
+      </g>
+      <g stroke="#b91c1c" stroke-width="1.4" stroke-dasharray="3 2" fill="none">
+        <line x1="194" y1="262" x2="162" y2="250"/>
+        <line x1="214" y1="262" x2="248" y2="250"/>
+      </g>
+      <g font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#111827">
+        <text x="179" y="130">A</text><text x="179" y="200">B</text>
+        <text x="216" y="130">S/D</text><text x="226" y="200">C</text>
+        <text x="179" y="220" font-size="8.5">Add</text><text x="215" y="220" font-size="8.5">Sub</text>
+        <text x="207" y="160" text-anchor="middle" font-size="9.5">IC 7400</text>
+        <text x="207" y="173" text-anchor="middle" font-size="9.5">IC 7404</text>
+      </g>
+    `;
+
+    // Full Adder IC 7483
+    s += `
+      <g stroke="#111827" stroke-width="1.3" fill="none">
+        <rect x="174" y="324" width="66" height="132" fill="#dfc4d8"/>
+        <line x1="148" y1="344" x2="174" y2="344"/>
+        <line x1="148" y1="424" x2="174" y2="424"/>
+        <line x1="204" y1="456" x2="204" y2="486"/>
+        <line x1="240" y1="344" x2="264" y2="344"/>
+        <line x1="240" y1="424" x2="264" y2="424"/>
+      </g>
+      <g font-family="Inter, Arial, sans-serif" font-size="9" font-weight="800" fill="#111827">
+        <text x="179" y="348">A</text><text x="179" y="428">B</text>
+        <text x="206" y="448" text-anchor="middle">Cin</text>
+        <text x="214" y="348">Sum</text><text x="221" y="428">Co</text>
+        <text x="207" y="392" text-anchor="middle" font-size="10">IC 7483</text>
+      </g>
+    `;
+
+    // ALU IC 74181 Box & Pin Wires
+    s += `
+      <g stroke="#111827" stroke-width="1.25" fill="none">
+        <rect x="412" y="96" width="128" height="186" fill="#95c899"/>
+        <!-- Top pins 29(A0), 37(Cn), 38(M), 39(G') -->
+        <polyline points="382,82 382,108 412,108"/>
+        <line x1="432" y1="74" x2="432" y2="96"/>
+        <line x1="492" y1="74" x2="492" y2="96"/>
+        <polyline points="564,82 548,82 548,108 540,108"/>
+        <!-- Left pins A1..B3 -->
+        <line x1="342" y1="118" x2="412" y2="118"/>
+        <line x1="386" y1="142" x2="412" y2="142"/>
+        <line x1="342" y1="170" x2="412" y2="170"/>
+        <line x1="386" y1="196" x2="412" y2="196"/>
+        <line x1="342" y1="222" x2="412" y2="222"/>
+        <polyline points="386,252 386,240 412,240"/>
+        <polyline points="342,274 402,274 402,258 412,258"/>
+        <!-- Right pins Cn+4, P', A=B, F0..F3 -->
+        <line x1="540" y1="118" x2="616" y2="118"/>
+        <line x1="540" y1="142" x2="572" y2="142"/>
+        <line x1="540" y1="170" x2="620" y2="170"/>
+        <line x1="540" y1="198" x2="576" y2="198"/>
+        <line x1="540" y1="224" x2="624" y2="224"/>
+        <polyline points="540,242 580,242 580,252"/>
+        <polyline points="540,260 554,260 554,274 628,274"/>
+        <!-- Bottom select pins S3, S2, S1, S0 -->
+        <polyline points="394,306 394,292 426,292 426,282"/>
+        <line x1="444" y1="306" x2="444" y2="282"/>
+        <line x1="498" y1="306" x2="498" y2="282"/>
+        <polyline points="552,306 552,292 522,292 522,282"/>
+      </g>
+      <g font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="800" fill="#111827">
+        <text x="416" y="111">A0</text><text x="430" y="109">Cn</text>
+        <text x="488" y="109">M</text><text x="524" y="111">G'</text>
+        <text x="416" y="124">A1</text><text x="416" y="145">A2</text><text x="416" y="173">A3</text>
+        <text x="416" y="199">B0</text><text x="416" y="225">B1</text>
+        <text x="416" y="243">B2</text><text x="416" y="261">B3</text>
+        <text x="512" y="124">Cn+4</text><text x="526" y="145">P'</text>
+        <text x="515" y="173">A=B</text>
+        <text x="524" y="201">F0</text><text x="524" y="227">F1</text>
+        <text x="524" y="245">F2</text><text x="524" y="263">F3</text>
+        <text x="421" y="278">S3</text><text x="439" y="278">S2</text>
+        <text x="492" y="278">S1</text><text x="516" y="278">S0</text>
+        <text x="476" y="190" text-anchor="middle" font-size="10.5">IC 74181</text>
+      </g>
+    `;
+
+    // Lamp Driver IC 7404 (6 LEDs L1..L6)
+    s += `
+      <g stroke="#111827" stroke-width="1.25" fill="none">
+        <rect x="444" y="340" width="84" height="162" fill="#b4d0e4"/>
+        <line x1="344" y1="354" x2="444" y2="354"/>
+        <line x1="404" y1="382" x2="444" y2="382"/>
+        <line x1="344" y1="412" x2="444" y2="412"/>
+        <line x1="404" y1="440" x2="444" y2="440"/>
+        <line x1="344" y1="468" x2="444" y2="468"/>
+        <line x1="404" y1="494" x2="444" y2="494"/>
+        <line x1="528" y1="374" x2="550" y2="374"/>
+        <line x1="528" y1="392" x2="602" y2="392"/>
+        <line x1="528" y1="410" x2="550" y2="410"/>
+        <line x1="528" y1="428" x2="602" y2="428"/>
+        <line x1="528" y1="446" x2="550" y2="446"/>
+        <line x1="528" y1="466" x2="602" y2="466"/>
+      </g>
+      <g font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="800" fill="#111827">
+        <text x="449" y="357">I1</text><text x="449" y="385">I2</text>
+        <text x="449" y="415">I3</text><text x="449" y="443">I4</text>
+        <text x="449" y="471">I5</text><text x="449" y="497">I6</text>
+        <text x="513" y="377">L1</text><text x="513" y="395">L2</text>
+        <text x="513" y="413">L3</text><text x="513" y="431">L4</text>
+        <text x="513" y="449">L5</text><text x="513" y="469">L6</text>
+        <text x="486" y="424" text-anchor="middle" font-size="10">IC 7404</text>
+      </g>
+    `;
+
+    // Socket numbers
+    s += `<g font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800" fill="#111827" text-anchor="middle">`;
+    P15_SOCKETS.forEach((pk) => {
+      s += `<text x="${pk.lx}" y="${pk.ly + 3}">${pk.num}</text>`;
+    });
+    s += `</g></svg>`;
+    return s;
+  }
+
   return {
     P13: {
       id: "P13",
@@ -715,6 +986,15 @@ window.TRAINER_PANELS = (function () {
       pots: [],
       r2rSwitches: [],
       buildSvg: buildP13Svg,
+    },
+    P15: {
+      id: "P15",
+      name: "Panel P15 — Half/Full Adder, Subtractor & ALU (74181)",
+      sockets: P15_SOCKETS,
+      leds: P15_LEDS,
+      pots: [],
+      r2rSwitches: [],
+      buildSvg: buildP15Svg,
     },
     P26: {
       id: "P26",

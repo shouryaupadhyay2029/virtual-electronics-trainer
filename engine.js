@@ -60,7 +60,15 @@ window.TrainerEngine = (function () {
       // Wires stored separately per panel
       wiresByPanel: {
         P13: [],
+        P15: [],
         P26: [],
+      },
+
+      // Panel P15 status snapshot for live truth tables
+      p15Status: {
+        haA: 0, haB: 0, haSD: 0, haC: 0, haMode: "none",
+        faA: 0, faB: 0, faCin: 0, faSum: 0, faCo: 0,
+        aluA: 0, aluB: 0, aluS: 0, aluM: 0, aluCn: 1, aluF: 0, aluCn4: 1, aluEq: 0,
       },
 
       // Computed outputs after solve()
@@ -131,6 +139,15 @@ window.TrainerEngine = (function () {
         );
         // Common panel CLK bus (2, 30, 39 share the internal CLK rail)
         ["P13_2", "P13_30", "P13_39"].forEach((s) => dsu.union("P13_CLK_BUS", s));
+      } else if (panelId === "P15") {
+        // Hi-Lo Tags: Lo (1..8) + Ext GND (58) + Rack GND
+        ["P15_1", "P15_2", "P15_3", "P15_4", "P15_5", "P15_6", "P15_7", "P15_8", "P15_58", "R_GND"].forEach((s) =>
+          dsu.union("RAIL_GND", s)
+        );
+        // Hi (9..16) + Ext +5V (57) + Rack +5V
+        ["P15_9", "P15_10", "P15_11", "P15_12", "P15_13", "P15_14", "P15_15", "P15_16", "P15_57", "R_VCC"].forEach((s) =>
+          dsu.union("RAIL_VCC", s)
+        );
       } else {
         // P26 rails
         ["P26_40", "P26_41", "R_VCC"].forEach((s) => dsu.union("RAIL_VCC", s));
@@ -554,6 +571,184 @@ window.TrainerEngine = (function () {
       state.warnings = Array.from(warningsSet);
     }
 
+    // Authentic SN74181 4-bit ALU (active-HIGH operands A, B in 0..15)
+    function compute74181(A, B, S, M, Cn) {
+      const nA = (~A) & 0xf;
+      const nB = (~B) & 0xf;
+      if (M === 1) {
+        // 16 Logic Functions (bitwise)
+        let F = 0;
+        switch (S & 0xf) {
+          case 0: F = nA; break;
+          case 1: F = (~(A | B)) & 0xf; break;
+          case 2: F = nA & B; break;
+          case 3: F = 0; break;
+          case 4: F = (~(A & B)) & 0xf; break;
+          case 5: F = nB; break;
+          case 6: F = A ^ B; break;
+          case 7: F = A & nB; break;
+          case 8: F = nA | B; break;
+          case 9: F = (~(A ^ B)) & 0xf; break;
+          case 10: F = B; break;
+          case 11: F = A & B; break;
+          case 12: F = 0xf; break;
+          case 13: F = A | nB; break;
+          case 14: F = A | B; break;
+          case 15: F = A; break;
+        }
+        return { F, Cn4: 1, AeqB: F === 0xf ? 1 : 0, Gbar: 1, Pbar: 1 };
+      } else {
+        // 16 Arithmetic Functions (Cn is active-LOW: Cn=0 adds +1)
+        const cin = Cn === 0 ? 1 : 0;
+        let sum = 0;
+        switch (S & 0xf) {
+          case 0: sum = A + cin; break;
+          case 1: sum = (A | B) + cin; break;
+          case 2: sum = (A | nB) + cin; break;
+          case 3: sum = 0xf + cin; break;
+          case 4: sum = A + (A & nB) + cin; break;
+          case 5: sum = (A | B) + (A & nB) + cin; break;
+          case 6: sum = A + nB + cin; break; // A - B - 1 + cin (A - B when Cn=0)
+          case 7: sum = (A & nB) + 0xf + cin; break;
+          case 8: sum = A + (A & B) + cin; break;
+          case 9: sum = A + B + cin; break;  // A + B (+1 if Cn=0)
+          case 10: sum = (A | nB) + (A & B) + cin; break;
+          case 11: sum = (A & B) + 0xf + cin; break;
+          case 12: sum = A + A + cin; break;
+          case 13: sum = (A | B) + A + cin; break;
+          case 14: sum = (A | nB) + A + cin; break;
+          case 15: sum = A + 0xf + cin; break;
+        }
+        const F = sum & 0xf;
+        const Cn4 = sum > 0xf ? 0 : 1; // Active-LOW carry out
+        const AeqB = F === 0xf ? 1 : 0;
+        const Gbar = Cn4;
+        const Pbar = F === 0xf ? 0 : 1;
+        return { F, Cn4, AeqB, Gbar, Pbar };
+      }
+    }
+
+    function solveP15() {
+      const dsu = buildBaseDSU("P15", null);
+      const warningsSet = new Set();
+
+      // Detect Half Adder (20<->19) vs Half Subtractor (20<->23) jumper
+      const addJumper = dsu.connected("P15_20", "P15_19");
+      const subJumper = dsu.connected("P15_20", "P15_23");
+      let haMode = "none";
+      if (addJumper && subJumper) {
+        haMode = "both";
+        warningsSet.add("Half Adder/Subtractor: do NOT connect pin 20 to BOTH 19 (Add) and 23 (Sub) at once!");
+      } else if (addJumper) {
+        haMode = "add";
+      } else if (subJumper) {
+        haMode = "sub";
+      }
+
+      // Multi-pass combinational solve (supports cascading e.g. Half Adder -> Full Adder -> Lamp Driver!)
+      let nets = null;
+      let haSD = 0, haC = 0;
+      let faSum = 0, faCo = 0;
+      let aluRes = { F: 0, Cn4: 1, AeqB: 0, Gbar: 1, Pbar: 1 };
+
+      for (let pass = 0; pass < 4; pass++) {
+        const drivers = getBaseRackDrivers();
+        // Half Adder / Subtractor Outputs
+        drivers.push({ node: "P15_21", v: haSD ? 5 : 0, label: "Half Adder S/D (pin 21)" });
+        drivers.push({ node: "P15_22", v: haC ? 5 : 0, label: "Half Adder C (pin 22)" });
+
+        // Full Adder Outputs
+        drivers.push({ node: "P15_27", v: faSum ? 5 : 0, label: "Full Adder Sum (pin 27)" });
+        drivers.push({ node: "P15_28", v: faCo ? 5 : 0, label: "Full Adder Co (pin 28)" });
+
+        // ALU 74181 Outputs
+        drivers.push({ node: "P15_39", v: aluRes.Gbar ? 5 : 0, label: "ALU G' (pin 39)" });
+        drivers.push({ node: "P15_43", v: aluRes.Cn4 ? 5 : 0, label: "ALU Cn+4 (pin 43)" });
+        drivers.push({ node: "P15_40", v: aluRes.Pbar ? 5 : 0, label: "ALU P' (pin 40)" });
+        drivers.push({ node: "P15_44", v: aluRes.AeqB ? 5 : 0, label: "ALU A=B (pin 44)" });
+        drivers.push({ node: "P15_41", v: (aluRes.F & 1) ? 5 : 0, label: "ALU F0 (pin 41)" });
+        drivers.push({ node: "P15_45", v: (aluRes.F & 2) ? 5 : 0, label: "ALU F1 (pin 45)" });
+        drivers.push({ node: "P15_42", v: (aluRes.F & 4) ? 5 : 0, label: "ALU F2 (pin 42)" });
+        drivers.push({ node: "P15_46", v: (aluRes.F & 8) ? 5 : 0, label: "ALU F3 (pin 46)" });
+
+        nets = resolveNets(dsu, drivers);
+        if (pass === 3) {
+          nets.shortWarnings.forEach((w) => warningsSet.add(w));
+        }
+
+        // 1. Half Adder / Subtractor
+        const haA = nets.getLogic("P15_17", 0);
+        const haB = nets.getLogic("P15_18", 0);
+        haSD = haA ^ haB;
+        if (haMode === "add") {
+          haC = haA & haB;
+        } else if (haMode === "sub") {
+          haC = (1 - haA) & haB;
+        } else {
+          haC = 0;
+        }
+
+        // 2. Full Adder (IC 7483)
+        const faA = nets.getLogic("P15_24", 0);
+        const faB = nets.getLogic("P15_25", 0);
+        const faCin = nets.getLogic("P15_26", 0);
+        const faTotal = faA + faB + faCin;
+        faSum = faTotal & 1;
+        faCo = (faTotal >> 1) & 1;
+
+        // 3. 4-Bit ALU (IC 74181)
+        const aluA =
+          (nets.getLogic("P15_32", 0) << 3) |
+          (nets.getLogic("P15_31", 0) << 2) |
+          (nets.getLogic("P15_30", 0) << 1) |
+          nets.getLogic("P15_29", 0);
+        const aluB =
+          (nets.getLogic("P15_36", 0) << 3) |
+          (nets.getLogic("P15_35", 0) << 2) |
+          (nets.getLogic("P15_34", 0) << 1) |
+          nets.getLogic("P15_33", 0);
+        const aluS =
+          (nets.getLogic("P15_47", 0) << 3) |
+          (nets.getLogic("P15_48", 0) << 2) |
+          (nets.getLogic("P15_49", 0) << 1) |
+          nets.getLogic("P15_50", 0);
+        const aluCn = nets.getLogic("P15_37", 1); // Active-LOW carry-in defaults to 1 (no carry)
+        const aluM = nets.getLogic("P15_38", 0);
+
+        aluRes = compute74181(aluA, aluB, aluS, aluM, aluCn);
+
+        state.p15Status = {
+          haA, haB, haSD, haC, haMode,
+          faA, faB, faCin, faSum, faCo,
+          aluA, aluB, aluS, aluM, aluCn,
+          aluF: aluRes.F, aluCn4: aluRes.Cn4, aluEq: aluRes.AeqB,
+        };
+      }
+
+      // Friendly reminder if user wired Half Adder inputs/outputs but forgot mode jumper 20->19 or 20->23
+      const p15Wires = state.wiresByPanel.P15;
+      const usesHA = p15Wires.some((w) =>
+        ["P15_17", "P15_18", "P15_21", "P15_22"].includes(w.a) ||
+        ["P15_17", "P15_18", "P15_21", "P15_22"].includes(w.b)
+      );
+      if (usesHA && haMode === "none") {
+        warningsSet.add("Half Adder/Subtractor mode not selected: connect pin 20 → 19 (Add) or pin 20 → 23 (Sub)!");
+      }
+
+      // Lamp Driver (IC 7404 — 6 active-HIGH LEDs L1..L6)
+      state.leds = {
+        P15_L1: nets.isDriven("P15_51") && nets.getLogic("P15_51", 0) === 1,
+        P15_L2: nets.isDriven("P15_52") && nets.getLogic("P15_52", 0) === 1,
+        P15_L3: nets.isDriven("P15_53") && nets.getLogic("P15_53", 0) === 1,
+        P15_L4: nets.isDriven("P15_54") && nets.getLogic("P15_54", 0) === 1,
+        P15_L5: nets.isDriven("P15_55") && nets.getLogic("P15_55", 0) === 1,
+        P15_L6: nets.isDriven("P15_56") && nets.getLogic("P15_56", 0) === 1,
+      };
+
+      updateRackInstruments(nets, warningsSet);
+      return nets;
+    }
+
     function solve() {
       if (!state.powerOn) {
         state.leds = {};
@@ -565,6 +760,8 @@ window.TrainerEngine = (function () {
       }
       if (state.activePanel === "P13") {
         solveP13();
+      } else if (state.activePanel === "P15") {
+        solveP15();
       } else {
         solveP26();
       }

@@ -215,6 +215,7 @@
 
   function formatSocketName(id) {
     if (id.startsWith("P13_")) return `P13 Pin ${id.slice(4)}`;
+    if (id.startsWith("P15_")) return `P15 Pin ${id.slice(4)}`;
     if (id.startsWith("P26_")) return `P26 Pin ${id.slice(4)}`;
     if (id === "R_CLK") return "TTL CLK O/P";
     if (id === "R_VCC") return "Rack +5V";

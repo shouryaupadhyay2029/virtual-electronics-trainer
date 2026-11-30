@@ -345,6 +345,233 @@ window.TRAINER_EXPERIMENTS = [
   },
 
   {
+    id: "p15_half_adder",
+    panel: "P15",
+    title: "P15: Half Adder (IC 7400 / 7404)",
+    summary:
+      "Connect mode jumper 20 → 19 (Add), feed SW1 (A) and SW2 (B) into pins 17 & 18, and view Sum (21) and Carry (22) on Lamp Driver LEDs L1 & L2.",
+    tip: "Toggle SW1 (A) and SW2 (B) on the left rack to verify Sum = A ⊕ B and Carry = A · B.",
+    checks: [
+      { label: "Select Add Mode: jumper pin 20 → pin 19 (Add)", a: "P15_20", b: "P15_19", hint: ["P15_20", "P15_19"] },
+      { label: "Input A: SW1 → pin 17", a: "SW1", b: "P15_17", hint: ["SW1", "P15_17"] },
+      { label: "Input B: SW2 → pin 18", a: "SW2", b: "P15_18", hint: ["SW2", "P15_18"] },
+      { label: "Sum Output: S/D (21) → L1 (51)", a: "P15_21", b: "P15_51", hint: ["P15_21", "P15_51"] },
+      { label: "Carry Output: C (22) → L2 (52)", a: "P15_22", b: "P15_52", hint: ["P15_22", "P15_52"] },
+    ],
+    autoWires: [
+      ["P15_20", "P15_19", "#ef4444"],
+      ["SW1", "P15_17", "#2563eb"],
+      ["SW2", "P15_18", "#16a34a"],
+      ["P15_21", "P15_51", "#f97316"],
+      ["P15_22", "P15_52", "#eab308"],
+    ],
+    table: {
+      headers: ["A", "B", "Sum (L1)", "Carry (L2)"],
+      rows: [
+        ["0", "0", "0", "0"],
+        ["0", "1", "1", "0"],
+        ["1", "0", "1", "0"],
+        ["1", "1", "0", "1"],
+      ],
+      matchRow: (st, row) =>
+        String(st.p15Status.haA) === row[0] && String(st.p15Status.haB) === row[1],
+    },
+  },
+
+  {
+    id: "p15_half_sub",
+    panel: "P15",
+    title: "P15: Half Subtractor (IC 7400 / 7404)",
+    summary:
+      "Same Half Adder/Subtractor block, just move the mode jumper from 20 → 19 to 20 → 23 (Sub)! Now pin 21 = Difference (A ⊕ B) and pin 22 = Borrow (A' · B).",
+    tip: "Notice the difference vs Half Adder: when A=0, B=1, Borrow (L2) lights ON!",
+    checks: [
+      { label: "Select Sub Mode: jumper pin 20 → pin 23 (Sub)", a: "P15_20", b: "P15_23", hint: ["P15_20", "P15_23"] },
+      { label: "Input A: SW1 → pin 17", a: "SW1", b: "P15_17", hint: ["SW1", "P15_17"] },
+      { label: "Input B: SW2 → pin 18", a: "SW2", b: "P15_18", hint: ["SW2", "P15_18"] },
+      { label: "Difference Output: S/D (21) → L1 (51)", a: "P15_21", b: "P15_51", hint: ["P15_21", "P15_51"] },
+      { label: "Borrow Output: C (22) → L2 (52)", a: "P15_22", b: "P15_52", hint: ["P15_22", "P15_52"] },
+    ],
+    autoWires: [
+      ["P15_20", "P15_23", "#ef4444"],
+      ["SW1", "P15_17", "#2563eb"],
+      ["SW2", "P15_18", "#16a34a"],
+      ["P15_21", "P15_51", "#f97316"],
+      ["P15_22", "P15_52", "#eab308"],
+    ],
+    table: {
+      headers: ["A", "B", "Diff (L1)", "Borrow (L2)"],
+      rows: [
+        ["0", "0", "0", "0"],
+        ["0", "1", "1", "1"],
+        ["1", "0", "1", "0"],
+        ["1", "1", "0", "0"],
+      ],
+      matchRow: (st, row) =>
+        String(st.p15Status.haA) === row[0] && String(st.p15Status.haB) === row[1],
+    },
+  },
+
+  {
+    id: "p15_full_adder",
+    panel: "P15",
+    title: "P15: Full Adder (IC 7483)",
+    summary:
+      "Connect SW1 (A), SW2 (B), and SW3 (Cin) to Full Adder pins 24, 25, 26, and observe Sum (27) and Carry Out Co (28) on L1 & L2.",
+    tip: "Step through all 8 combinations of SW1, SW2, SW3 to verify Sum = A ⊕ B ⊕ Cin and Co = AB + Cin(A ⊕ B).",
+    checks: [
+      { label: "Input A: SW1 → pin 24", a: "SW1", b: "P15_24", hint: ["SW1", "P15_24"] },
+      { label: "Input B: SW2 → pin 25", a: "SW2", b: "P15_25", hint: ["SW2", "P15_25"] },
+      { label: "Carry In Cin: SW3 → pin 26", a: "SW3", b: "P15_26", hint: ["SW3", "P15_26"] },
+      { label: "Sum Output: pin 27 → L1 (51)", a: "P15_27", b: "P15_51", hint: ["P15_27", "P15_51"] },
+      { label: "Carry Out Co: pin 28 → L2 (52)", a: "P15_28", b: "P15_52", hint: ["P15_28", "P15_52"] },
+    ],
+    autoWires: [
+      ["SW1", "P15_24", "#2563eb"],
+      ["SW2", "P15_25", "#16a34a"],
+      ["SW3", "P15_26", "#f97316"],
+      ["P15_27", "P15_51", "#ef4444"],
+      ["P15_28", "P15_52", "#eab308"],
+    ],
+    table: {
+      headers: ["A", "B", "Cin", "Sum", "Co"],
+      rows: [
+        ["0", "0", "0", "0", "0"],
+        ["0", "0", "1", "1", "0"],
+        ["0", "1", "0", "1", "0"],
+        ["0", "1", "1", "0", "1"],
+        ["1", "0", "0", "1", "0"],
+        ["1", "0", "1", "0", "1"],
+        ["1", "1", "0", "0", "1"],
+        ["1", "1", "1", "1", "1"],
+      ],
+      matchRow: (st, row) =>
+        String(st.p15Status.faA) === row[0] &&
+        String(st.p15Status.faB) === row[1] &&
+        String(st.p15Status.faCin) === row[2],
+    },
+  },
+
+  {
+    id: "p15_alu_add",
+    panel: "P15",
+    title: "P15: 4-Bit ALU — Addition (IC 74181)",
+    summary:
+      "Configures IC 74181 for Binary Addition (A + B): M (38) = 0, Cn (37) = 1 (no carry-in), S3 S2 S1 S0 = 1 0 0 1 (pins 47..50). Demo sets A = 0101 (5) and B = 0011 (3) → F = 1000 (8)!",
+    tip: "Move A0–A3 (29–32) or B0–B3 (33–36) between Lo (1–8) and Hi (9–16), or connect SW1–SW4 to test any 4-bit sum! Outputs F0–F3 drive L1–L4 AND Digit 4 (7-Segment)!",
+    checks: [
+      { label: "Arithmetic Mode: M (38) → Lo (GND)", a: "P15_38", b: "RAIL_GND", hint: ["P15_38", "P15_1"] },
+      { label: "No Carry-In (Active-LOW): Cn (37) → Hi (+5V)", a: "P15_37", b: "RAIL_VCC", hint: ["P15_37", "P15_9"] },
+      { label: "Select S3=1: pin 47 → Hi (+5V)", a: "P15_47", b: "RAIL_VCC", hint: ["P15_47", "P15_10"] },
+      { label: "Select S2=0: pin 48 → Lo (GND)", a: "P15_48", b: "RAIL_GND", hint: ["P15_48", "P15_2"] },
+      { label: "Select S1=0: pin 49 → Lo (GND)", a: "P15_49", b: "RAIL_GND", hint: ["P15_49", "P15_3"] },
+      { label: "Select S0=1: pin 50 → Hi (+5V)", a: "P15_50", b: "RAIL_VCC", hint: ["P15_50", "P15_11"] },
+      { label: "Outputs F0–F3 → L1–L4 (41→51, 45→52, 42→53, 46→54)", a: "P15_41", b: "P15_51", hint: ["P15_41", "P15_51"] },
+      { label: "F1 → L2 (45 → 52)", a: "P15_45", b: "P15_52", hint: ["P15_45", "P15_52"] },
+      { label: "F2 → L3 (42 → 53)", a: "P15_42", b: "P15_53", hint: ["P15_42", "P15_53"] },
+      { label: "F3 → L4 (46 → 54)", a: "P15_46", b: "P15_54", hint: ["P15_46", "P15_54"] },
+    ],
+    autoWires: [
+      // Mode M=0 (Arithmetic), Cn=1 (No carry-in), S = 1001 (A + B)
+      ["P15_38", "P15_1", "#1e293b"],
+      ["P15_37", "P15_9", "#ef4444"],
+      ["P15_47", "P15_10", "#ef4444"],
+      ["P15_48", "P15_2", "#1e293b"],
+      ["P15_49", "P15_3", "#1e293b"],
+      ["P15_50", "P15_11", "#ef4444"],
+      // Operand A = 0101 (5): A0=1, A1=0, A2=1, A3=0
+      ["P15_29", "P15_12", "#2563eb"],
+      ["P15_30", "P15_4", "#2563eb"],
+      ["P15_31", "P15_13", "#2563eb"],
+      ["P15_32", "P15_5", "#2563eb"],
+      // Operand B = 0011 (3): B0=1, B1=1, B2=0, B3=0
+      ["P15_33", "P15_14", "#16a34a"],
+      ["P15_34", "P15_15", "#16a34a"],
+      ["P15_35", "P15_6", "#16a34a"],
+      ["P15_36", "P15_7", "#16a34a"],
+      // Outputs F0..F3 -> L1..L4 & Cn+4 -> L5 & 7-Segment Digit 4!
+      ["P15_41", "P15_51", "#f97316"],
+      ["P15_45", "P15_52", "#f97316"],
+      ["P15_42", "P15_53", "#f97316"],
+      ["P15_46", "P15_54", "#f97316"],
+      ["P15_43", "P15_55", "#eab308"],
+      ["P15_41", "SEG_A4", "#f97316"],
+      ["P15_45", "SEG_B4", "#f97316"],
+      ["P15_42", "SEG_C4", "#f97316"],
+      ["P15_46", "SEG_D4", "#f97316"],
+    ],
+    table: {
+      headers: ["S3 S2 S1 S0", "M", "Cn", "ALU Function"],
+      rows: [
+        ["1 0 0 1", "0", "1", "A + B (Add)"],
+        ["0 1 1 0", "0", "0", "A - B (Sub)"],
+        ["0 0 0 0", "0", "0", "A + 1 (Inc)"],
+        ["1 1 1 1", "0", "1", "A - 1 (Dec)"],
+      ],
+      matchRow: (st, row) => {
+        const sBits = `${(st.p15Status.aluS >> 3) & 1} ${(st.p15Status.aluS >> 2) & 1} ${(st.p15Status.aluS >> 1) & 1} ${st.p15Status.aluS & 1}`;
+        return (
+          sBits === row[0] &&
+          String(st.p15Status.aluM) === row[1] &&
+          String(st.p15Status.aluCn) === row[2]
+        );
+      },
+    },
+  },
+
+  {
+    id: "p15_alu_logic",
+    panel: "P15",
+    title: "P15: 4-Bit ALU — Logic Ops (IC 74181)",
+    summary:
+      "Sets M (38) = HIGH (+5V) for Logic Mode and connects SW1–SW4 to S0–S3 (50, 49, 48, 47) so you can toggle between XOR, AND, OR, NAND, NOR, and NOT live on A=0101 & B=0011!",
+    tip: "With Auto-Wire loaded (A=0101, B=0011), flip SW4–SW1 to: 0110 (XOR → 0110), 1011 (AND → 0001), 1110 (OR → 0111), 0000 (NOT A → 1010)!",
+    checks: [
+      { label: "Logic Mode: M (38) → Hi (+5V)", a: "P15_38", b: "RAIL_VCC", hint: ["P15_38", "P15_9"] },
+      { label: "S0 ← SW1 (50), S1 ← SW2 (49)", a: "SW1", b: "P15_50", hint: ["SW1", "P15_50"] },
+      { label: "S1 ← SW2 (49)", a: "SW2", b: "P15_49", hint: ["SW2", "P15_49"] },
+      { label: "S2 ← SW3 (48)", a: "SW3", b: "P15_48", hint: ["SW3", "P15_48"] },
+      { label: "S3 ← SW4 (47)", a: "SW4", b: "P15_47", hint: ["SW4", "P15_47"] },
+      { label: "Outputs F0–F3 → L1–L4 (41→51, 45→52, 42→53, 46→54)", a: "P15_41", b: "P15_51", hint: ["P15_41", "P15_51"] },
+    ],
+    autoWires: [
+      ["P15_38", "P15_9", "#ef4444"],
+      ["SW1", "P15_50", "#2563eb"],
+      ["SW2", "P15_49", "#16a34a"],
+      ["SW3", "P15_48", "#f97316"],
+      ["SW4", "P15_47", "#eab308"],
+      // A = 0101 (5), B = 0011 (3)
+      ["P15_29", "P15_12", "#2563eb"],
+      ["P15_30", "P15_4", "#2563eb"],
+      ["P15_31", "P15_13", "#2563eb"],
+      ["P15_32", "P15_5", "#2563eb"],
+      ["P15_33", "P15_14", "#16a34a"],
+      ["P15_34", "P15_15", "#16a34a"],
+      ["P15_35", "P15_6", "#16a34a"],
+      ["P15_36", "P15_7", "#16a34a"],
+      ["P15_41", "P15_51", "#f97316"],
+      ["P15_45", "P15_52", "#f97316"],
+      ["P15_42", "P15_53", "#f97316"],
+      ["P15_46", "P15_54", "#f97316"],
+    ],
+    table: {
+      headers: ["SW4 SW3 SW2 SW1 (S)", "Logic Op", "For A=0101, B=0011"],
+      rows: [
+        ["0 0 0 0", "NOT A", "1010"],
+        ["0 1 1 0", "A XOR B", "0110"],
+        ["1 0 1 1", "A AND B", "0001"],
+        ["1 1 1 0", "A OR B", "0111"],
+        ["0 1 0 0", "A NAND B", "1110"],
+        ["0 0 0 1", "A NOR B", "1000"],
+      ],
+      matchRow: (st, row) => {
+        const sBits = `${(st.p15Status.aluS >> 3) & 1} ${(st.p15Status.aluS >> 2) & 1} ${(st.p15Status.aluS >> 1) & 1} ${st.p15Status.aluS & 1}`;
+        return st.p15Status.aluM === 1 && sBits === row[0];
+      },
+    },
+  },
+
+  {
     id: "p26_mux",
     panel: "P26",
     title: "P26: 8:1 Analog Multiplexer (IC 4051)",
