@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual Electronics Lab Trainer — Panel P13 &amp; P26</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">LAB</div>
+      <div>
+        <h1>Virtual Digital &amp; Analog Trainer Kit</h1>
+        <p class="subtitle">Interactive Simulator for <strong>Panel P13</strong> (Flip-Flops &amp; Counters) &amp; <strong>Panel P26</strong> (MUX, DEMUX, ADC &amp; DAC)</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="panel-switcher" role="tablist" aria-label="Select Experiment Panel">
+        <button id="btn-panel-p13" class="tab-btn active" data-panel="P13">Panel P13 — Flip-Flops &amp; Counters</button>
+        <button id="btn-panel-p26" class="tab-btn" data-panel="P26">Panel P26 — MUX, DEMUX, ADC &amp; DAC</button>
+      </div>
+
+      <div class="wire-tools">
+        <span class="tool-label">Wire:</span>
+        <div class="color-picker" id="wire-color-picker" title="Select Patch Cord Color">
+          <button class="swatch active" data-color="auto" title="Auto Cycle Colors">A</button>
+          <button class="swatch" data-color="#ef4444" style="background:#ef4444" title="Red"></button>
+          <button class="swatch" data-color="#1e293b" style="background:#1e293b" title="Black"></button>
+          <button class="swatch" data-color="#2563eb" style="background:#2563eb" title="Blue"></button>
+          <button class="swatch" data-color="#eab308" style="background:#eab308" title="Yellow"></button>
+          <button class="swatch" data-color="#16a34a" style="background:#16a34a" title="Green"></button>
+          <button class="swatch" data-color="#f97316" style="background:#f97316" title="Orange"></button>
+        </div>
+        <button id="btn-undo-wire" class="action-btn" title="Undo last patch cord (Ctrl+Z)">Undo</button>
+        <button id="btn-clear-wires" class="action-btn danger" title="Remove all patch cords on current panel">Clear Wires</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- TRAINER CHASSIS -->
+    <section class="trainer-stage">
+      <div class="status-banner" id="status-banner">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Click any socket, then click a second socket to plug a patch cord. Click any cord to unplug it.</span>
+        <span class="wire-count-pill" id="wire-count-pill">0 cords</span>
+      </div>
+
+      <div class="trainer-scroll">
+        <div class="trainer-chassis" id="trainer-chassis">
+          <!-- LEFT RACK: LOGIC SWITCHES & CLOCK PULSER -->
+          <div class="rack-side rack-left" id="rack-left">
+            <div class="rack-section">
+              <div class="rack-title">LOGIC INPUTS</div>
+              <div class="logic-legend">
+                <span class="led-mini on-red"></span> H (+5V)
+                <span class="led-mini on-green"></span> L (0V)
+              </div>
+              <div class="switches-grid" id="logic-switches-container"></div>
+            </div>
+
+            <div class="rack-section pulser-section">
+              <div class="rack-title">CLOCK / PULSER</div>
+              <div class="pulser-controls">
+                <button id="btn-pswb" class="pswb-btn" title="Hold / Click to emit a clean debounced clock pulse (or press Space)">
+                  <span class="pswb-cap"></span>
+                </button>
+                <div class="pulser-meta">
+                  <div class="pswb-label">PSWB</div>
+                  <div class="pulser-sub">Spacebar = Pulse</div>
+                  <div class="auto-clk-row">
+                    <label class="mini-toggle">
+                      <input type="checkbox" id="chk-auto-clk" />
+                      <span>Auto 1 Hz</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="pulser-socket-row">
+                <div class="clk-indicator-led" id="clk-led" title="Clock Level Indicator"></div>
+                <span class="sock-caption">TTL CLK O/P</span>
+                <div class="socket-anchor" data-socket-id="R_CLK"></div>
+              </div>
+              <div class="pulser-socket-row">
+                <span class="sock-caption">+5V</span>
+                <div class="socket-anchor" data-socket-id="R_VCC" title="Rack +5V Supply"></div>
+                <span class="sock-caption">GND</span>
+                <div class="socket-anchor" data-socket-id="R_GND" title="Rack GND"></div>
+              </div>
+              <div class="pulser-socket-row">
+                <span class="sock-caption">+12V</span>
+                <div class="socket-anchor" data-socket-id="R_P12" title="Rack +12V Supply (for P26 pin 29)"></div>
+                <span class="sock-caption">-12V</span>
+                <div class="socket-anchor" data-socket-id="R_N12" title="Rack -12V Supply (for P26 pin 31)"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER SWAPPABLE EXPERIMENT PANEL (P13 or P26) -->
+          <div class="panel-bezel">
+            <div class="panel-surface" id="panel-surface">
+              <!-- Populated dynamically with exact SVG schematic + interactive sockets/LEDs/knobs -->
+            </div>
+          </div>
+
+          <!-- RIGHT RACK: 7-SEG DISPLAY, DPM VOLTMETER, POWER & FUNCTION GEN -->
+          <div class="rack-side rack-right" id="rack-right">
+            <div class="rack-section bcd-section">
+              <div class="rack-title">BCD to 7 Seg. Converter</div>
+              <div class="sevenseg-bank">
+                <div class="sevenseg-unit">
+                  <div class="sevenseg-digit" id="seg-digit-4">0</div>
+                  <div class="sevenseg-label">Digit 4</div>
+                  <div class="sevenseg-sockets">
+                    <div class="s-row"><span>A4</span><div class="socket-anchor" data-socket-id="SEG_A4"></div></div>
+                    <div class="s-row"><span>B4</span><div class="socket-anchor" data-socket-id="SEG_B4"></div></div>
+                    <div class="s-row"><span>C4</span><div class="socket-anchor" data-socket-id="SEG_C4"></div></div>
+                    <div class="s-row"><span>D4</span><div class="socket-anchor" data-socket-id="SEG_D4"></div></div>
+                  </div>
+                </div>
+                <div class="sevenseg-unit">
+                  <div class="sevenseg-digit" id="seg-digit-3">0</div>
+                  <div class="sevenseg-label">Digit 3</div>
+                  <div class="sevenseg-sockets">
+                    <div class="s-row"><span>A3</span><div class="socket-anchor" data-socket-id="SEG_A3"></div></div>
+                    <div class="s-row"><span>B3</span><div class="socket-anchor" data-socket-id="SEG_B3"></div></div>
+                    <div class="s-row"><span>C3</span><div class="socket-anchor" data-socket-id="SEG_C3"></div></div>
+                    <div class="s-row"><span>D3</span><div class="socket-anchor" data-socket-id="SEG_D3"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rack-section dpm-section">
+              <div class="dpm-header">
+                <span class="rack-title">DPM VOLTMETER</span>
+                <div class="range-switch">
+                  <button class="range-btn active" data-range="200">200V</button>
+                  <button class="range-btn" data-range="2">2V</button>
+                </div>
+              </div>
+              <div class="dpm-screen" id="dpm-screen">+0.00</div>
+              <div class="dpm-bottom">
+                <button id="btn-power" class="power-btn on" title="Main Trainer Power ON/OFF">
+                  <span class="power-led"></span>
+                  <span>P. ON</span>
+                </button>
+                <div class="vm-socket-box">
+                  <span class="sock-caption">Vm(+)</span>
+                  <div class="socket-anchor" data-socket-id="DPM_VM"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rack-section fgen-section">
+              <div class="rack-title">FUNC. GENERATOR</div>
+              <div class="fgen-row">
+                <div class="fgen-wave-btns">
+                  <button class="wave-btn active" data-wave="sine">Sine</button>
+                  <button class="wave-btn" data-wave="tri">Tri</button>
+                </div>
+                <div class="vm-socket-box">
+                  <span class="sock-caption">O/P</span>
+                  <div class="socket-anchor" data-socket-id="FGEN_OUT"></div>
+                </div>
+              </div>
+              <div class="fgen-sliders">
+                <label>Amp: <span id="fgen-amp-val">3.0V</span>
+                  <input type="range" id="fgen-amp" min="0.5" max="4.8" step="0.1" value="3.0" />
+                </label>
+              </div>
+              <canvas id="mini-cro" width="188" height="58" title="Live Mini-CRO monitoring DPM Vm(+)"></canvas>
+              <div class="cro-caption">Mini-CRO on Vm(+)</div>
+            </div>
+          </div>
+
+          <!-- SVG OVERLAY FOR PATCH CORDS -->
+          <svg class="wire-layer" id="wire-layer" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </div>
+
+      <div class="alerts-bar" id="alerts-bar" hidden></div>
+    </section>
+
+    <!-- RIGHT SIDEBAR: EXPERIMENT GUIDE, LIVE CHECKER & TRUTH TABLE -->
+    <aside class="guide-sidebar">
+      <div class="guide-header">
+        <label for="experiment-select" class="guide-label">Guided Lab Experiment</label>
+        <select id="experiment-select" class="experiment-select"></select>
+        <div class="guide-actions">
+          <button id="btn-check-wiring" class="primary-btn">Check My Wiring</button>
+          <button id="btn-auto-wire" class="secondary-btn" title="Automatically connect all wires for this experiment">Auto-Wire</button>
+        </div>
+      </div>
+
+      <div class="guide-body" id="guide-body">
+        <!-- Experiment instructions, interactive checklist, quick actions, and live truth table -->
+      </div>
+    </aside>
+  </main>
+
+  <script src="panels.js"></script>
+  <script src="engine.js"></script>
+  <script src="experiments.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
