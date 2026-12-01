@@ -165,42 +165,37 @@ window.TrainerEngine = (function () {
 
     function buildBaseDSU(panelId, extraLink) {
       const dsu = makeDSU();
-      // Always merge internal fixed rails of the active panel
+      // Top Board power supplies ONLY — center panels are NOT pre-powered!
+      // User MUST physically wire Top Board +5V / +12V / -12V / GND to the panel's power jacks!
+      dsu.union("RAIL_VCC", "R_VCC");
+      dsu.union("RAIL_GND", "R_GND");
+      dsu.union("RAIL_GND", "TB_VGND");
+
       if (panelId === "P13") {
-        // HIGH (+5V) tags tied together + external +5V + 7495 Vcc(5) + rack +5V
-        ["P13_6", "P13_15", "P13_20", "P13_26", "P13_3", "P13_5", "R_VCC"].forEach((s) =>
-          dsu.union("RAIL_VCC", s)
+        // Internal PCB rails on P13 (only energized once user wires R_VCC -> P13_3 & R_GND -> P13_4!)
+        ["P13_6", "P13_15", "P13_20", "P13_26", "P13_3", "P13_5"].forEach((s) =>
+          dsu.union("P13_VCC_BUS", s)
         );
-        // LOW (GND) tags tied together + external GND + clock GND + rack GND
-        ["P13_35", "P13_41", "P13_47", "P13_53", "P13_1", "P13_4", "R_GND"].forEach((s) =>
-          dsu.union("RAIL_GND", s)
+        ["P13_35", "P13_41", "P13_47", "P13_53", "P13_1", "P13_4"].forEach((s) =>
+          dsu.union("P13_GND_BUS", s)
         );
         // Common panel CLK bus (2, 30, 39 share the internal CLK rail)
         ["P13_2", "P13_30", "P13_39"].forEach((s) => dsu.union("P13_CLK_BUS", s));
       } else if (panelId === "P15") {
-        // Hi-Lo Tags: Lo (1..8) + Ext GND (58) + Rack GND
-        ["P15_1", "P15_2", "P15_3", "P15_4", "P15_5", "P15_6", "P15_7", "P15_8", "P15_58", "R_GND"].forEach((s) =>
-          dsu.union("RAIL_GND", s)
+        // Internal PCB rails on P15 (only energized once user wires R_VCC -> P15_57 & R_GND -> P15_58!)
+        ["P15_1", "P15_2", "P15_3", "P15_4", "P15_5", "P15_6", "P15_7", "P15_8", "P15_58"].forEach((s) =>
+          dsu.union("P15_GND_BUS", s)
         );
-        // Hi (9..16) + Ext +5V (57) + Rack +5V
-        ["P15_9", "P15_10", "P15_11", "P15_12", "P15_13", "P15_14", "P15_15", "P15_16", "P15_57", "R_VCC"].forEach((s) =>
-          dsu.union("RAIL_VCC", s)
+        ["P15_9", "P15_10", "P15_11", "P15_12", "P15_13", "P15_14", "P15_15", "P15_16", "P15_57"].forEach((s) =>
+          dsu.union("P15_VCC_BUS", s)
         );
       } else if (panelId === "DIT1") {
-        // DIT-I ICs have internal +5V & GND rails brought out at each IC's V+ and G pins
-        ["DIT1_24", "DIT1_28", "DIT1_10", "DIT1_69", "DIT1_83", "DIT1_56", "DIT1_114", "DIT1_118", "DIT1_100", "R_VCC"].forEach((s) =>
-          dsu.union("RAIL_VCC", s)
-        );
-        ["DIT1_15", "DIT1_19", "DIT1_33", "DIT1_61", "DIT1_64", "DIT1_89", "DIT1_105", "DIT1_109", "DIT1_123", "R_GND"].forEach((s) =>
-          dsu.union("RAIL_GND", s)
-        );
+        // On DIT-I, every IC has its own V+ and G sockets — user must power each IC they use!
       } else {
-        // P26 rails
-        ["P26_40", "P26_41", "R_VCC"].forEach((s) => dsu.union("RAIL_VCC", s));
-        ["P26_30", "P26_39", "P26_34", "R_GND"].forEach((s) => dsu.union("RAIL_GND", s));
+        // Panel P26 internal PCB rails (only energized once user wires +12V->29, GND->30, -12V->31!)
+        ["P26_40", "P26_41"].forEach((s) => dsu.union("P26_5V_BUS", s));
+        ["P26_30", "P26_39", "P26_34"].forEach((s) => dsu.union("P26_GND_BUS", s));
       }
-      // Common Top-Board variable supply GND is tied to rack GND
-      dsu.union("RAIL_GND", "TB_VGND");
 
       // User patch cords
       const wires = state.wiresByPanel[panelId] || [];
@@ -388,6 +383,23 @@ window.TrainerEngine = (function () {
       const dsu = buildBaseDSU("P13", null);
       const warningsSet = new Set();
 
+      // Check REAL external power on Panel P13: +5V -> pin 3 (or HIGH rail) AND GND -> pin 4 (or LOW rail)!
+      const hasVcc = dsu.connected("P13_VCC_BUS", "RAIL_VCC");
+      const hasGnd = dsu.connected("P13_GND_BUS", "RAIL_GND");
+      const p13Powered = hasVcc && hasGnd;
+
+      if (!p13Powered) {
+        const missing = [];
+        if (!hasVcc) missing.push("Top Board +5V → P13 Pin 3");
+        if (!hasGnd) missing.push("Top Board GND → P13 Pin 4");
+        warningsSet.add(`No Power on Panel P13! Connect ${missing.join(" and ")} to power the ICs & LEDs.`);
+        const nets = resolveNets(dsu, getBaseRackDrivers());
+        nets.shortWarnings.forEach((w) => warningsSet.add(w));
+        state.leds = { P13_LED1: false, P13_LED2: false, P13_LED3: false, P13_LED4: false };
+        updateRackInstruments(nets, warningsSet);
+        return nets;
+      }
+
       // Multi-pass relaxation (handles ripple counter 7493 + 7400 NAND + 7404 NOT -> Reset feedback!)
       let nets = null;
 
@@ -571,15 +583,39 @@ window.TrainerEngine = (function () {
     function solveP26() {
       const warningsSet = new Set();
 
-      // Pass 1: Determine IC 4051 Select (A, B, C) & INH
+      // Check REAL external power on Panel P26: +12V -> 29, GND -> 30, -12V -> 31!
       const baseDsu = buildBaseDSU("P26", null);
+      const hasP12 = baseDsu.connected("P26_29", "R_P12");
+      const hasGnd = baseDsu.connected("P26_GND_BUS", "RAIL_GND");
+      const hasN12 = baseDsu.connected("P26_31", "R_N12");
+      const has5vReg = hasP12 && hasGnd;
+      const hasFullPower = hasP12 && hasGnd && hasN12;
+
+      if (!has5vReg) {
+        const missing = [];
+        if (!hasP12) missing.push("Top Board +12V → P26 Pin 29");
+        if (!hasGnd) missing.push("Top Board GND → P26 Pin 30");
+        if (!hasN12) missing.push("Top Board -12V → P26 Pin 31");
+        warningsSet.add(`No Power on Panel P26! Connect ${missing.join(", ")} to power IC 4051, knobs & ADC/DAC.`);
+        state.muxStatus = { enabled: false, channel: 0, inhFloating: true, a: 0, b: 0, c: 0 };
+        state.leds = { P26_ADC_L0: false, P26_ADC_L1: false, P26_ADC_L2: false };
+        const deadNets = resolveNets(baseDsu, getBaseRackDrivers());
+        deadNets.shortWarnings.forEach((w) => warningsSet.add(w));
+        updateRackInstruments(deadNets, warningsSet);
+        return deadNets;
+      }
+
+      if (!hasN12) {
+        warningsSet.add("Missing -12V on Panel P26! Connect Top Board -12V → P26 Pin 31 to power IC 4051 VEE (-5V) & negative knob range.");
+      }
+
+      // Pass 1: Determine IC 4051 Select (A, B, C) & INH (7805 generates +5V on P26_5V_BUS when +12V & GND connected)
       const baseDrivers = getBaseRackDrivers();
-      baseDrivers.push({ node: "P26_29", v: 12.0, label: "+12V" });
-      baseDrivers.push({ node: "P26_31", v: -12.0, label: "-12V" });
-      baseDrivers.push({ node: "P26_1", v: state.pots.P1, label: "P1 Knob" });
-      baseDrivers.push({ node: "P26_2", v: state.pots.P2, label: "P2 Knob" });
-      baseDrivers.push({ node: "P26_3", v: state.pots.P3, label: "P3 Knob" });
-      baseDrivers.push({ node: "P26_4", v: state.pots.P4, label: "P4 Knob" });
+      baseDrivers.push({ node: "P26_5V_BUS", v: 5.0, label: "7805 +5V" });
+      baseDrivers.push({ node: "P26_1", v: hasFullPower ? state.pots.P1 : Math.max(0, state.pots.P1), label: "P1 Knob" });
+      baseDrivers.push({ node: "P26_2", v: hasFullPower ? state.pots.P2 : Math.max(0, state.pots.P2), label: "P2 Knob" });
+      baseDrivers.push({ node: "P26_3", v: hasFullPower ? state.pots.P3 : Math.max(0, state.pots.P3), label: "P3 Knob" });
+      baseDrivers.push({ node: "P26_4", v: hasFullPower ? state.pots.P4 : Math.max(0, state.pots.P4), label: "P4 Knob" });
 
       const preNets = resolveNets(baseDsu, baseDrivers);
 
@@ -589,10 +625,10 @@ window.TrainerEngine = (function () {
       const selC = preNets.getLogic("P26_27", 0);
       const selectedChannel = selC * 4 + selB * 2 + selA;
 
-      // INH(28) has NO pull-down on Panel P26 -> must be explicitly driven LOW (0) to enable!
+      // INH(28) has NO pull-down on Panel P26 -> must be explicitly driven LOW (0) AND full ±12V power present!
       const inhDriven = preNets.isDriven("P26_28");
       const inhVal = inhDriven ? preNets.getLogic("P26_28", 1) : 1;
-      const muxEnabled = inhDriven && inhVal === 0;
+      const muxEnabled = hasFullPower && inhDriven && inhVal === 0;
       state.muxStatus = {
         enabled: muxEnabled,
         channel: selectedChannel,
@@ -617,12 +653,11 @@ window.TrainerEngine = (function () {
 
       for (let pass = 0; pass < 3; pass++) {
         const fullDrivers = getBaseRackDrivers();
-        fullDrivers.push({ node: "P26_29", v: 12.0, label: "+12V" });
-        fullDrivers.push({ node: "P26_31", v: -12.0, label: "-12V" });
-        fullDrivers.push({ node: "P26_1", v: state.pots.P1, label: "P1 Knob" });
-        fullDrivers.push({ node: "P26_2", v: state.pots.P2, label: "P2 Knob" });
-        fullDrivers.push({ node: "P26_3", v: state.pots.P3, label: "P3 Knob" });
-        fullDrivers.push({ node: "P26_4", v: state.pots.P4, label: "P4 Knob" });
+        fullDrivers.push({ node: "P26_5V_BUS", v: 5.0, label: "7805 +5V" });
+        fullDrivers.push({ node: "P26_1", v: hasFullPower ? state.pots.P1 : Math.max(0, state.pots.P1), label: "P1 Knob" });
+        fullDrivers.push({ node: "P26_2", v: hasFullPower ? state.pots.P2 : Math.max(0, state.pots.P2), label: "P2 Knob" });
+        fullDrivers.push({ node: "P26_3", v: hasFullPower ? state.pots.P3 : Math.max(0, state.pots.P3), label: "P3 Knob" });
+        fullDrivers.push({ node: "P26_4", v: hasFullPower ? state.pots.P4 : Math.max(0, state.pots.P4), label: "P4 Knob" });
         fullDrivers.push({ node: "P26_21", v: weightedOut, label: "Weighted DAC O/P" });
         fullDrivers.push({ node: "P26_38", v: r2rOut, label: "R-2R DAC O/P" });
         fullDrivers.push({ node: "P26_35", v: a0 ? 5 : 0, label: "ADC A0 (LSB)" });
@@ -852,6 +887,21 @@ window.TrainerEngine = (function () {
       const dsu = buildBaseDSU("P15", null);
       const warningsSet = new Set();
 
+      // Check REAL external power on Panel P15: +5V -> pin 57 (or Hi tags) AND GND -> pin 58 (or Lo tags)!
+      const hasVcc = dsu.connected("P15_VCC_BUS", "RAIL_VCC");
+      const hasGnd = dsu.connected("P15_GND_BUS", "RAIL_GND");
+      if (!hasVcc || !hasGnd) {
+        const missing = [];
+        if (!hasVcc) missing.push("Top Board +5V → P15 Pin 57");
+        if (!hasGnd) missing.push("Top Board GND → P15 Pin 58");
+        warningsSet.add(`No Power on Panel P15! Connect ${missing.join(" and ")} to power the Adders, ALU & Lamps.`);
+        const deadNets = resolveNets(dsu, getBaseRackDrivers());
+        deadNets.shortWarnings.forEach((w) => warningsSet.add(w));
+        state.leds = { P15_L1: false, P15_L2: false, P15_L3: false, P15_L4: false, P15_L5: false, P15_L6: false };
+        updateRackInstruments(deadNets, warningsSet);
+        return deadNets;
+      }
+
       // Detect Half Adder (20<->19) vs Half Subtractor (20<->23) jumper
       const addJumper = dsu.connected("P15_20", "P15_19");
       const subJumper = dsu.connected("P15_20", "P15_23");
@@ -974,84 +1024,117 @@ window.TrainerEngine = (function () {
       const warningsSet = new Set();
       const d = state.dit1;
 
+      // Per-IC real power check on DIT-I! Each IC only operates when its OWN V+ -> +5V AND G -> GND!
+      const icPower = {
+        "7400":   { vcc: "DIT1_24",  gnd: "DIT1_15",  pins: ["DIT1_12","DIT1_1","DIT1_13","DIT1_2","DIT1_14","DIT1_3","DIT1_38","DIT1_26","DIT1_27","DIT1_25","DIT1_36","DIT1_37"] },
+        "7432":   { vcc: "DIT1_28",  gnd: "DIT1_19",  pins: ["DIT1_16","DIT1_5","DIT1_17","DIT1_6","DIT1_18","DIT1_7","DIT1_42","DIT1_30","DIT1_31","DIT1_29","DIT1_40","DIT1_41"] },
+        "7476L":  { vcc: "DIT1_10",  gnd: "DIT1_33",  pins: ["DIT1_8","DIT1_20","DIT1_9","DIT1_21","DIT1_43","DIT1_32","DIT1_44","DIT1_22","DIT1_11","DIT1_23","DIT1_35","DIT1_45","DIT1_34","DIT1_46"] },
+        "7404":   { vcc: "DIT1_69",  gnd: "DIT1_61",  pins: ["DIT1_58","DIT1_47","DIT1_59","DIT1_48","DIT1_60","DIT1_49","DIT1_82","DIT1_72","DIT1_81","DIT1_71","DIT1_80","DIT1_70"] },
+        "7495":   { vcc: "DIT1_83",  gnd: "DIT1_64",  pins: ["DIT1_50","DIT1_39","DIT1_62","DIT1_51","DIT1_63","DIT1_52","DIT1_94","DIT1_73","DIT1_84","DIT1_74","DIT1_85","DIT1_75"] },
+        "7490":   { vcc: "DIT1_56",  gnd: "DIT1_89",  pins: ["DIT1_54","DIT1_66","DIT1_55","DIT1_68","DIT1_57","DIT1_87","DIT1_88","DIT1_78","DIT1_79","DIT1_90"] },
+        "7408":   { vcc: "DIT1_114", gnd: "DIT1_105", pins: ["DIT1_102","DIT1_91","DIT1_103","DIT1_92","DIT1_104","DIT1_93","DIT1_116","DIT1_128","DIT1_117","DIT1_126","DIT1_115","DIT1_127"] },
+        "7486":   { vcc: "DIT1_118", gnd: "DIT1_109", pins: ["DIT1_106","DIT1_95","DIT1_107","DIT1_96","DIT1_108","DIT1_97","DIT1_120","DIT1_132","DIT1_121","DIT1_130","DIT1_119","DIT1_131"] },
+        "7476R":  { vcc: "DIT1_100", gnd: "DIT1_123", pins: ["DIT1_98","DIT1_110","DIT1_99","DIT1_111","DIT1_133","DIT1_122","DIT1_134","DIT1_112","DIT1_101","DIT1_113","DIT1_125","DIT1_135","DIT1_124","DIT1_136"] },
+      };
+
+      const ditWires = state.wiresByPanel.DIT1 || [];
+      const touched = new Set();
+      for (const w of ditWires) { touched.add(w.a); touched.add(w.b); }
+
+      const isPowered = {};
+      for (const [icName, spec] of Object.entries(icPower)) {
+        const vOk = dsu.connected(spec.vcc, "RAIL_VCC");
+        const gOk = dsu.connected(spec.gnd, "RAIL_GND");
+        isPowered[icName] = vOk && gOk;
+        const used = spec.pins.some((p) => touched.has(p));
+        if (used && !isPowered[icName]) {
+          const miss = [];
+          if (!vOk) miss.push(`+5V → pin ${spec.vcc.slice(5)} (V+)`);
+          if (!gOk) miss.push(`GND → pin ${spec.gnd.slice(5)} (G)`);
+          warningsSet.add(`IC ${icName} has no power! Connect ${miss.join(" and ")}.`);
+        }
+      }
+
       const gateSpecs = [
         // 7400 Quad NAND
-        { out: "DIT1_13", a: "DIT1_12", b: "DIT1_1", op: "nand", lbl: "7400 Y1" },
-        { out: "DIT1_3", a: "DIT1_2", b: "DIT1_14", op: "nand", lbl: "7400 Y2" },
-        { out: "DIT1_27", a: "DIT1_38", b: "DIT1_26", op: "nand", lbl: "7400 Y3" },
-        { out: "DIT1_37", a: "DIT1_25", b: "DIT1_36", op: "nand", lbl: "7400 Y4" },
+        { ic: "7400", out: "DIT1_13", a: "DIT1_12", b: "DIT1_1", op: "nand", lbl: "7400 Y1" },
+        { ic: "7400", out: "DIT1_3", a: "DIT1_2", b: "DIT1_14", op: "nand", lbl: "7400 Y2" },
+        { ic: "7400", out: "DIT1_27", a: "DIT1_38", b: "DIT1_26", op: "nand", lbl: "7400 Y3" },
+        { ic: "7400", out: "DIT1_37", a: "DIT1_25", b: "DIT1_36", op: "nand", lbl: "7400 Y4" },
         // 7432 Quad OR
-        { out: "DIT1_17", a: "DIT1_16", b: "DIT1_5", op: "or", lbl: "7432 Y1" },
-        { out: "DIT1_7", a: "DIT1_6", b: "DIT1_18", op: "or", lbl: "7432 Y2" },
-        { out: "DIT1_31", a: "DIT1_42", b: "DIT1_30", op: "or", lbl: "7432 Y3" },
-        { out: "DIT1_41", a: "DIT1_29", b: "DIT1_40", op: "or", lbl: "7432 Y4" },
+        { ic: "7432", out: "DIT1_17", a: "DIT1_16", b: "DIT1_5", op: "or", lbl: "7432 Y1" },
+        { ic: "7432", out: "DIT1_7", a: "DIT1_6", b: "DIT1_18", op: "or", lbl: "7432 Y2" },
+        { ic: "7432", out: "DIT1_31", a: "DIT1_42", b: "DIT1_30", op: "or", lbl: "7432 Y3" },
+        { ic: "7432", out: "DIT1_41", a: "DIT1_29", b: "DIT1_40", op: "or", lbl: "7432 Y4" },
         // 7404 Hex NOT
-        { out: "DIT1_47", a: "DIT1_58", op: "not", lbl: "7404 Y1" },
-        { out: "DIT1_48", a: "DIT1_59", op: "not", lbl: "7404 Y2" },
-        { out: "DIT1_49", a: "DIT1_60", op: "not", lbl: "7404 Y3" },
-        { out: "DIT1_72", a: "DIT1_82", op: "not", lbl: "7404 Y4" },
-        { out: "DIT1_71", a: "DIT1_81", op: "not", lbl: "7404 Y5" },
-        { out: "DIT1_70", a: "DIT1_80", op: "not", lbl: "7404 Y6" },
+        { ic: "7404", out: "DIT1_47", a: "DIT1_58", op: "not", lbl: "7404 Y1" },
+        { ic: "7404", out: "DIT1_48", a: "DIT1_59", op: "not", lbl: "7404 Y2" },
+        { ic: "7404", out: "DIT1_49", a: "DIT1_60", op: "not", lbl: "7404 Y3" },
+        { ic: "7404", out: "DIT1_72", a: "DIT1_82", op: "not", lbl: "7404 Y4" },
+        { ic: "7404", out: "DIT1_71", a: "DIT1_81", op: "not", lbl: "7404 Y5" },
+        { ic: "7404", out: "DIT1_70", a: "DIT1_80", op: "not", lbl: "7404 Y6" },
         // 7408 Quad AND
-        { out: "DIT1_103", a: "DIT1_102", b: "DIT1_91", op: "and", lbl: "7408 Y1" },
-        { out: "DIT1_93", a: "DIT1_92", b: "DIT1_104", op: "and", lbl: "7408 Y2" },
-        { out: "DIT1_117", a: "DIT1_116", b: "DIT1_128", op: "and", lbl: "7408 Y3" },
-        { out: "DIT1_127", a: "DIT1_126", b: "DIT1_115", op: "and", lbl: "7408 Y4" },
+        { ic: "7408", out: "DIT1_103", a: "DIT1_102", b: "DIT1_91", op: "and", lbl: "7408 Y1" },
+        { ic: "7408", out: "DIT1_93", a: "DIT1_92", b: "DIT1_104", op: "and", lbl: "7408 Y2" },
+        { ic: "7408", out: "DIT1_117", a: "DIT1_116", b: "DIT1_128", op: "and", lbl: "7408 Y3" },
+        { ic: "7408", out: "DIT1_127", a: "DIT1_126", b: "DIT1_115", op: "and", lbl: "7408 Y4" },
         // 7486 Quad XOR
-        { out: "DIT1_107", a: "DIT1_106", b: "DIT1_95", op: "xor", lbl: "7486 Y1" },
-        { out: "DIT1_97", a: "DIT1_96", b: "DIT1_108", op: "xor", lbl: "7486 Y2" },
-        { out: "DIT1_121", a: "DIT1_120", b: "DIT1_132", op: "xor", lbl: "7486 Y3" },
-        { out: "DIT1_131", a: "DIT1_130", b: "DIT1_119", op: "xor", lbl: "7486 Y4" },
+        { ic: "7486", out: "DIT1_107", a: "DIT1_106", b: "DIT1_95", op: "xor", lbl: "7486 Y1" },
+        { ic: "7486", out: "DIT1_97", a: "DIT1_96", b: "DIT1_108", op: "xor", lbl: "7486 Y2" },
+        { ic: "7486", out: "DIT1_121", a: "DIT1_120", b: "DIT1_132", op: "xor", lbl: "7486 Y3" },
+        { ic: "7486", out: "DIT1_131", a: "DIT1_130", b: "DIT1_119", op: "xor", lbl: "7486 Y4" },
       ];
 
       const jkSpecs = [
-        // Left 7476: FF1 & FF2
-        { ck: "DIT1_8", pr: "DIT1_20", cr: "DIT1_9", j: "DIT1_21", k: "DIT1_43", q: "DIT1_32", qb: "DIT1_44", lbl: "7476-L1" },
-        { ck: "DIT1_22", pr: "DIT1_11", cr: "DIT1_23", j: "DIT1_35", k: "DIT1_45", q: "DIT1_34", qb: "DIT1_46", lbl: "7476-L2" },
-        // Right 7476: FF1 & FF2
-        { ck: "DIT1_98", pr: "DIT1_110", cr: "DIT1_99", j: "DIT1_111", k: "DIT1_133", q: "DIT1_122", qb: "DIT1_134", lbl: "7476-R1" },
-        { ck: "DIT1_112", pr: "DIT1_101", cr: "DIT1_113", j: "DIT1_125", k: "DIT1_135", q: "DIT1_124", qb: "DIT1_136", lbl: "7476-R2" },
+        { ic: "7476L", ck: "DIT1_8", pr: "DIT1_20", cr: "DIT1_9", j: "DIT1_21", k: "DIT1_43", q: "DIT1_32", qb: "DIT1_44", lbl: "7476-L1" },
+        { ic: "7476L", ck: "DIT1_22", pr: "DIT1_11", cr: "DIT1_23", j: "DIT1_35", k: "DIT1_45", q: "DIT1_34", qb: "DIT1_46", lbl: "7476-L2" },
+        { ic: "7476R", ck: "DIT1_98", pr: "DIT1_110", cr: "DIT1_99", j: "DIT1_111", k: "DIT1_133", q: "DIT1_122", qb: "DIT1_134", lbl: "7476-R1" },
+        { ic: "7476R", ck: "DIT1_112", pr: "DIT1_101", cr: "DIT1_113", j: "DIT1_125", k: "DIT1_135", q: "DIT1_124", qb: "DIT1_136", lbl: "7476-R2" },
       ];
 
       let nets = null;
       for (let pass = 0; pass < 8; pass++) {
         const drivers = getBaseRackDrivers();
 
-        // Combinational gate outputs
+        // ONLY drive outputs of ICs that actually have V+ and G connected!
         for (const g of gateSpecs) {
+          if (!isPowered[g.ic]) continue;
           const val = d.gates[g.out] ?? 0;
           drivers.push({ node: g.out, v: val ? 5 : 0, label: g.lbl });
         }
 
-        // Two 7476 outputs
         jkSpecs.forEach((s, i) => {
+          if (!isPowered[s.ic]) return;
           drivers.push({ node: s.q, v: d.jk[i] ? 5 : 0, label: `${s.lbl} Q` });
           drivers.push({ node: s.qb, v: d.jk[i] ? 0 : 5, label: `${s.lbl} Q'` });
         });
 
-        // 7495 Shift Register outputs
-        drivers.push({ node: "DIT1_94", v: d.sr95[0] ? 5 : 0, label: "7495 Qa" });
-        drivers.push({ node: "DIT1_73", v: d.sr95[1] ? 5 : 0, label: "7495 Qb" });
-        drivers.push({ node: "DIT1_84", v: d.sr95[2] ? 5 : 0, label: "7495 Qc" });
-        drivers.push({ node: "DIT1_74", v: d.sr95[3] ? 5 : 0, label: "7495 Qd" });
+        if (isPowered["7495"]) {
+          drivers.push({ node: "DIT1_94", v: d.sr95[0] ? 5 : 0, label: "7495 Qa" });
+          drivers.push({ node: "DIT1_73", v: d.sr95[1] ? 5 : 0, label: "7495 Qb" });
+          drivers.push({ node: "DIT1_84", v: d.sr95[2] ? 5 : 0, label: "7495 Qc" });
+          drivers.push({ node: "DIT1_74", v: d.sr95[3] ? 5 : 0, label: "7495 Qd" });
+        }
 
-        // 7490 Decade Counter outputs (Qa=88, Qb=79, Qc=90, Qd=78)
-        const qa90 = d.cnt90Qa;
-        const qb90 = (d.cnt90Mod5 >> 0) & 1;
-        const qc90 = (d.cnt90Mod5 >> 1) & 1;
-        const qd90 = (d.cnt90Mod5 >> 2) & 1;
-        drivers.push({ node: "DIT1_88", v: qa90 ? 5 : 0, label: "7490 Qa" });
-        drivers.push({ node: "DIT1_79", v: qb90 ? 5 : 0, label: "7490 Qb" });
-        drivers.push({ node: "DIT1_90", v: qc90 ? 5 : 0, label: "7490 Qc" });
-        drivers.push({ node: "DIT1_78", v: qd90 ? 5 : 0, label: "7490 Qd" });
+        if (isPowered["7490"]) {
+          const qa90 = d.cnt90Qa;
+          const qb90 = (d.cnt90Mod5 >> 0) & 1;
+          const qc90 = (d.cnt90Mod5 >> 1) & 1;
+          const qd90 = (d.cnt90Mod5 >> 2) & 1;
+          drivers.push({ node: "DIT1_88", v: qa90 ? 5 : 0, label: "7490 Qa" });
+          drivers.push({ node: "DIT1_79", v: qb90 ? 5 : 0, label: "7490 Qb" });
+          drivers.push({ node: "DIT1_90", v: qc90 ? 5 : 0, label: "7490 Qc" });
+          drivers.push({ node: "DIT1_78", v: qd90 ? 5 : 0, label: "7490 Qd" });
+        }
 
         nets = resolveNets(dsu, drivers);
         if (pass === 7) {
           nets.shortWarnings.forEach((w) => warningsSet.add(w));
         }
 
-        // 1. Evaluate all combinational logic gates (7400, 7432, 7404, 7408, 7486)
+        // 1. Evaluate powered combinational logic gates
         for (const g of gateSpecs) {
+          if (!isPowered[g.ic]) { d.gates[g.out] = 0; continue; }
           const va = nets.getLogic(g.a, 0);
           const vb = g.b ? nets.getLogic(g.b, 0) : 0;
           let y = 0;
@@ -1063,9 +1146,10 @@ window.TrainerEngine = (function () {
           d.gates[g.out] = y;
         }
 
-        // 2. Evaluate four 7476 JK Flip-Flops (sample synchronously on falling edge)
+        // 2. Evaluate powered 7476 JK Flip-Flops
         const nextJk = [...d.jk];
         jkSpecs.forEach((s, i) => {
+          if (!isPowered[s.ic]) { nextJk[i] = 0; return; }
           const pr = nets.getLogic(s.pr, 1);
           const cr = nets.getLogic(s.cr, 1);
           const ck = nets.getLogic(s.ck, 0);
@@ -1082,44 +1166,48 @@ window.TrainerEngine = (function () {
         });
         d.jk = nextJk;
 
-        // 3. Evaluate 7495 Shift Register
-        const mode95 = nets.getLogic("DIT1_52", 0);
-        const ck1 = nets.getLogic("DIT1_85", 0);
-        const ck2 = nets.getLogic("DIT1_75", 0);
-        if (mode95 === 0 && d.prev95Ck1 === 1 && ck1 === 0) {
-          const ser = nets.getLogic("DIT1_50", 0);
-          d.sr95 = [ser, d.sr95[0], d.sr95[1], d.sr95[2]];
-        } else if (mode95 === 1 && d.prev95Ck2 === 1 && ck2 === 0) {
-          d.sr95 = [
-            nets.getLogic("DIT1_39", 0),
-            nets.getLogic("DIT1_62", 0),
-            nets.getLogic("DIT1_51", 0),
-            nets.getLogic("DIT1_63", 0),
-          ];
+        // 3. Evaluate powered 7495 Shift Register
+        if (isPowered["7495"]) {
+          const mode95 = nets.getLogic("DIT1_52", 0);
+          const ck1 = nets.getLogic("DIT1_85", 0);
+          const ck2 = nets.getLogic("DIT1_75", 0);
+          if (mode95 === 0 && d.prev95Ck1 === 1 && ck1 === 0) {
+            const ser = nets.getLogic("DIT1_50", 0);
+            d.sr95 = [ser, d.sr95[0], d.sr95[1], d.sr95[2]];
+          } else if (mode95 === 1 && d.prev95Ck2 === 1 && ck2 === 0) {
+            d.sr95 = [
+              nets.getLogic("DIT1_39", 0),
+              nets.getLogic("DIT1_62", 0),
+              nets.getLogic("DIT1_51", 0),
+              nets.getLogic("DIT1_63", 0),
+            ];
+          }
+          d.prev95Ck1 = ck1;
+          d.prev95Ck2 = ck2;
         }
-        d.prev95Ck1 = ck1;
-        d.prev95Ck2 = ck2;
 
-        // 4. Evaluate 7490 Decade Counter (÷2 + ÷5)
-        const r01 = nets.getLogic("DIT1_66", 0);
-        const r02 = nets.getLogic("DIT1_55", 0);
-        const r91 = nets.getLogic("DIT1_68", 0);
-        const r92 = nets.getLogic("DIT1_57", 0);
-        const cka = nets.getLogic("DIT1_87", 0);
-        const ckb = nets.getLogic("DIT1_54", 0);
+        // 4. Evaluate powered 7490 Decade Counter
+        if (isPowered["7490"]) {
+          const r01 = nets.getLogic("DIT1_66", 0);
+          const r02 = nets.getLogic("DIT1_55", 0);
+          const r91 = nets.getLogic("DIT1_68", 0);
+          const r92 = nets.getLogic("DIT1_57", 0);
+          const cka = nets.getLogic("DIT1_87", 0);
+          const ckb = nets.getLogic("DIT1_54", 0);
 
-        if (r91 === 1 && r92 === 1) {
-          d.cnt90Qa = 1;
-          d.cnt90Mod5 = 4; // 1001 = 9
-        } else if (r01 === 1 && r02 === 1) {
-          d.cnt90Qa = 0;
-          d.cnt90Mod5 = 0; // 0000 = 0
-        } else {
-          if (d.prev90A === 1 && cka === 0) d.cnt90Qa = 1 - d.cnt90Qa;
-          if (d.prev90B === 1 && ckb === 0) d.cnt90Mod5 = (d.cnt90Mod5 + 1) % 5;
+          if (r91 === 1 && r92 === 1) {
+            d.cnt90Qa = 1;
+            d.cnt90Mod5 = 4;
+          } else if (r01 === 1 && r02 === 1) {
+            d.cnt90Qa = 0;
+            d.cnt90Mod5 = 0;
+          } else {
+            if (d.prev90A === 1 && cka === 0) d.cnt90Qa = 1 - d.cnt90Qa;
+            if (d.prev90B === 1 && ckb === 0) d.cnt90Mod5 = (d.cnt90Mod5 + 1) % 5;
+          }
+          d.prev90A = cka;
+          d.prev90B = ckb;
         }
-        d.prev90A = cka;
-        d.prev90B = ckb;
       }
 
       state.leds = {};

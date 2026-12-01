@@ -1011,3 +1011,73 @@ window.TRAINER_EXPERIMENTS = [
     },
   },
 ];
+
+// Inject mandatory real external power-supply checks & auto-wires for every experiment!
+(function attachMandatoryPowerWires() {
+  const DIT_IC_PWR = {
+    "7400": { v: "DIT1_24", g: "DIT1_15", label: "IC 7400 (24=+5V, 15=GND)" },
+    "7432": { v: "DIT1_28", g: "DIT1_19", label: "IC 7432 (28=+5V, 19=GND)" },
+    "7404": { v: "DIT1_69", g: "DIT1_61", label: "IC 7404 (69=+5V, 61=GND)" },
+    "7490": { v: "DIT1_56", g: "DIT1_89", label: "IC 7490 (56=+5V, 89=GND)" },
+    "7408": { v: "DIT1_114", g: "DIT1_105", label: "IC 7408 (114=+5V, 105=GND)" },
+    "7486": { v: "DIT1_118", g: "DIT1_109", label: "IC 7486 (118=+5V, 109=GND)" },
+  };
+  const DIT_EXP_ICS = {
+    dit1_bin2gray: ["7486"],
+    dit1_gray2bin: ["7486"],
+    dit1_gates: ["7400", "7432", "7408", "7486"],
+    dit1_7490: ["7490"],
+    dit1_and_nand: ["7400"],
+    dit1_or_nand: ["7400"],
+    dit1_nor_nand: ["7400"],
+    dit1_demorgan: ["7400", "7404", "7432"],
+    dit1_consensus: ["7404", "7408", "7432"],
+  };
+
+  for (const exp of window.TRAINER_EXPERIMENTS) {
+    if (exp.panel === "P13") {
+      exp.checks.unshift(
+        { label: "EXT POWER +5V: Top Board +5V → Pin 3", a: "R_VCC", b: "P13_VCC_BUS", hint: ["R_VCC", "P13_3"] },
+        { label: "EXT POWER GND: Top Board GND → Pin 4", a: "R_GND", b: "P13_GND_BUS", hint: ["R_GND", "P13_4"] }
+      );
+      exp.autoWires.unshift(
+        ["R_VCC", "P13_3", "#e11d48"],
+        ["R_GND", "P13_4", "#1e293b"]
+      );
+    } else if (exp.panel === "P15") {
+      exp.checks.unshift(
+        { label: "EXT POWER +5V: Top Board +5V → Pin 57", a: "R_VCC", b: "P15_VCC_BUS", hint: ["R_VCC", "P15_57"] },
+        { label: "EXT POWER GND: Top Board GND → Pin 58", a: "R_GND", b: "P15_GND_BUS", hint: ["R_GND", "P15_58"] }
+      );
+      exp.autoWires.unshift(
+        ["R_VCC", "P15_57", "#e11d48"],
+        ["R_GND", "P15_58", "#1e293b"]
+      );
+    } else if (exp.panel === "P26") {
+      exp.checks.unshift(
+        { label: "EXT POWER +12V: Top Board +12V → Pin 29", a: "R_P12", b: "P26_29", hint: ["R_P12", "P26_29"] },
+        { label: "EXT POWER GND: Top Board GND → Pin 30", a: "R_GND", b: "P26_GND_BUS", hint: ["R_GND", "P26_30"] },
+        { label: "EXT POWER -12V: Top Board -12V → Pin 31", a: "R_N12", b: "P26_31", hint: ["R_N12", "P26_31"] }
+      );
+      exp.autoWires.unshift(
+        ["R_P12", "P26_29", "#f97316"],
+        ["R_GND", "P26_30", "#1e293b"],
+        ["R_N12", "P26_31", "#2563eb"]
+      );
+    } else if (exp.panel === "DIT1") {
+      const ics = DIT_EXP_ICS[exp.id] || [];
+      const pChecks = [];
+      const pWires = [];
+      for (const ic of ics) {
+        const spec = DIT_IC_PWR[ic];
+        pChecks.push(
+          { label: `Power ${spec.label}: +5V → Pin ${spec.v.slice(5)}`, a: "R_VCC", b: spec.v, hint: ["R_VCC", spec.v] },
+          { label: `Ground ${spec.label}: GND → Pin ${spec.g.slice(5)}`, a: "R_GND", b: spec.g, hint: ["R_GND", spec.g] }
+        );
+        pWires.push(["R_VCC", spec.v, "#e11d48"], ["R_GND", spec.g, "#1e293b"]);
+      }
+      exp.checks.unshift(...pChecks);
+      exp.autoWires.unshift(...pWires);
+    }
+  }
+})();
