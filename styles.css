@@ -449,11 +449,119 @@ body {
   gap: 8px;
 }
 
-/* Hover net highlighting */
-.wire-group.net-dim { opacity: 0.25; }
+.wire-group.net-dim { opacity: 0.22; transition: opacity 120ms ease; }
 .wire-group.net-glow .wire-path {
   stroke-width: 5.5;
-  filter: drop-shadow(0 0 6px #38bdf8);
+  filter: drop-shadow(0 0 5px #38bdf8);
+}
+
+/* ==================== REALISTIC LIGHTWEIGHT MICRO-ANIMATIONS ==================== */
+.meter-needle {
+  transform-origin: 55px 48px;
+  transform: rotate(-65deg);
+  transition: transform 320ms cubic-bezier(0.22, 1.28, 0.36, 1);
+  will-change: transform;
+}
+
+.toggle-lever::after {
+  transition: transform 140ms cubic-bezier(0.34, 1.45, 0.64, 1), background 140ms ease;
+}
+
+.dio-led,
+.panel-led,
+.clk-led,
+.probe-lamp,
+.seg-digit,
+.dpm-val {
+  transition: background 110ms ease, box-shadow 130ms ease, color 110ms ease, text-shadow 130ms ease;
+}
+
+.red-key-btn,
+.pulse-btn,
+.clk-mode-btn,
+.top-btn,
+.mini-btn {
+  transition: transform 80ms ease, box-shadow 80ms ease, background 130ms ease, filter 130ms ease;
+}
+
+.r2r-switch {
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 140ms ease, transform 90ms ease;
+}
+.r2r-switch:active { transform: translate(-50%, -50%) scale(0.92); }
+
+.pot-pointer {
+  transition: transform 70ms ease-out;
+}
+
+/* Panel module slide-in on tab switch */
+@keyframes panelInsert {
+  from { opacity: 0.45; transform: translateY(6px) scale(0.992); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.panel-surface.panel-swap-anim {
+  animation: panelInsert 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle pulsing ring on active wiring jack & hint targets */
+@keyframes jackPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.9), 0 0 10px rgba(245, 158, 11, 0.55); }
+  50%      { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.45), 0 0 15px rgba(245, 158, 11, 0.85); }
+}
+.jack.selected,
+.socket-btn.selected {
+  animation: jackPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes hintPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.9), 0 0 9px rgba(34, 197, 94, 0.55); }
+  50%      { box-shadow: 0 0 0 5.5px rgba(34, 197, 94, 0.45), 0 0 16px rgba(34, 197, 94, 0.9); }
+}
+.jack.hint-target,
+.socket-btn.hint-target {
+  animation: hintPulse 1s ease-in-out infinite;
+}
+
+/* Crisp plug-in pop on newly added patch cord */
+@keyframes cordPlugIn {
+  from { opacity: 0.25; stroke-width: 1.5; }
+  to   { opacity: 1; }
+}
+.wire-group.just-added .wire-path {
+  animation: cordPlugIn 180ms ease-out;
+}
+
+/* Very subtle live-signal shimmer on energized HIGH/AC cords (GPU-only) */
+@keyframes signalShimmer {
+  from { stroke-dashoffset: 28; }
+  to   { stroke-dashoffset: 0; }
+}
+.wire-flow-overlay {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.42);
+  stroke-width: 2;
+  stroke-dasharray: 4 24;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: signalShimmer 1.3s linear infinite;
+}
+
+/* Smooth modal entrance */
+@keyframes modalPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-backdrop:not([hidden]) .modal-dialog {
+  animation: modalPop 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter-needle, .panel-surface.panel-swap-anim,
+  .jack.selected, .socket-btn.selected,
+  .jack.hint-target, .socket-btn.hint-target,
+  .wire-flow-overlay, .modal-dialog {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .tb-card {

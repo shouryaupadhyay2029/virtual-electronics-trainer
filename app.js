@@ -29,6 +29,7 @@
   let activeExpId = window.TRAINER_EXPERIMENTS[0].id;
   let lastCheckMessage = null;
   let hintSockets = [];
+  let lastAddedWireId = null;
 
   // DOM refs
   const chassisEl = document.getElementById("trainer-chassis");
@@ -145,6 +146,9 @@
 
   function renderActivePanel() {
     const panel = window.TRAINER_PANELS[engine.state.activePanel];
+    panelSurfaceEl.classList.remove("panel-swap-anim");
+    void panelSurfaceEl.offsetWidth; // restart crisp module slide-in animation
+    panelSurfaceEl.classList.add("panel-swap-anim");
     panelSurfaceEl.classList.toggle("compact-sockets", !!panel.compactSockets);
     panelSurfaceEl.innerHTML = panel.buildSvg();
 
@@ -326,6 +330,8 @@
 
     const added = engine.addWire(selectedSocketId, socketId, pickNextColor());
     if (added) {
+      const list = engine.state.wiresByPanel[engine.state.activePanel];
+      lastAddedWireId = list[list.length - 1]?.id || null;
       statusTextEl.textContent = `Connected ${formatSocketName(selectedSocketId)} ↔ ${formatSocketName(socketId)}. Click any cord to unplug.`;
     } else {
       statusTextEl.textContent = `Cord between ${formatSocketName(selectedSocketId)} and ${formatSocketName(socketId)} already exists.`;
@@ -408,10 +414,18 @@
       const p2 = getSocketCenter(w.b);
       if (!p1 || !p2) return;
       const d = makeDroopPath(p1, p2, idx);
+      const isJustAdded = w.id === lastAddedWireId;
+      const va = engine.state.socketVoltages[w.a];
+      const isEnergized =
+        engine.state.powerOn &&
+        ((va !== null && va !== undefined && Math.abs(va) >= 2.2) ||
+          w.a === "FGEN_OUT" ||
+          w.b === "FGEN_OUT");
       parts.push(`
-        <g class="wire-group" data-wire-id="${w.id}">
+        <g class="wire-group${isJustAdded ? " just-added" : ""}" data-wire-id="${w.id}">
           <path class="wire-path-shadow" d="${d}" transform="translate(0,3)"/>
           <path class="wire-path" d="${d}" stroke="${w.color}"/>
+          ${isEnergized ? `<path class="wire-flow-overlay" d="${d}"/>` : ""}
           <path class="wire-path-hit" d="${d}">
             <title>Click to unplug: ${formatSocketName(w.a)} ↔ ${formatSocketName(w.b)}</title>
           </path>
@@ -420,6 +434,7 @@
         </g>
       `);
     });
+    lastAddedWireId = null;
 
     if (selectedSocketId && pointerPos) {
       const p1 = getSocketCenter(selectedSocketId);
@@ -710,16 +725,15 @@
     tbMaScreenEl.textContent = st.powerOn ? st.tbMaText : "";
     tbMaScreenEl.classList.toggle("off", !st.powerOn);
 
+    // Smooth spring-damped CSS rotation on both analog meter needles!
     const vFrac = st.powerOn ? Math.max(0, Math.min(1, st.tbAnalogVolt / 15)) : 0;
-    const vRad = ((-65 + vFrac * 130 - 90) * Math.PI) / 180;
-    needleVoltEl.setAttribute("x2", (55 + Math.cos(vRad) * 34).toFixed(1));
-    needleVoltEl.setAttribute("y2", (48 + Math.sin(vRad) * 34).toFixed(1));
+    const vDeg = -65 + vFrac * 130;
+    needleVoltEl.style.transform = `rotate(${vDeg.toFixed(1)}deg)`;
     analogVValEl.textContent = st.powerOn ? `${st.tbAnalogVolt.toFixed(1)}V` : "0.0V";
 
     const aFrac = st.powerOn ? Math.max(0, Math.min(1, st.tbAnalogAmp / 1.0)) : 0;
-    const aRad = ((-65 + aFrac * 130 - 90) * Math.PI) / 180;
-    needleAmpEl.setAttribute("x2", (55 + Math.cos(aRad) * 34).toFixed(1));
-    needleAmpEl.setAttribute("y2", (48 + Math.sin(aRad) * 34).toFixed(1));
+    const aDeg = -65 + aFrac * 130;
+    needleAmpEl.style.transform = `rotate(${aDeg.toFixed(1)}deg)`;
     analogAValEl.textContent = st.powerOn ? `${st.tbAnalogAmp.toFixed(2)}A` : "0.00A";
 
     // Right 4-Digit 7-Segment Display (ALL 4 DIGITS LIVE!)
