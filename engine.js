@@ -21,11 +21,19 @@ window.TrainerEngine = (function () {
       powerOn: true,
       activePanel: "P13",
 
-      // Left rack controls
-      switches: { SW1: 0, SW2: 0, SW3: 0, SW4: 0 },
+      // Left rack (DIO-I) controls: 10 Data Switches + Dual Pulsers + Master Clock
+      switches: {
+        SW1: 0, SW2: 0, SW3: 0, SW4: 0, SW5: 0,
+        SW6: 0, SW7: 0, SW8: 0, SW9: 0, SW10: 0,
+      },
       clkLevel: 0,
+      pswA: 0,
+      pswB: 0,
 
-      // Right rack controls
+      // Top board controls
+      varVoltage: 5.0,
+
+      // Right rack (DTFFG-I) controls
       dpmRange: 200, // 2 or 200
       fgenWave: "sine", // "sine" or "tri"
       fgenAmp: 3.0,
@@ -79,7 +87,13 @@ window.TrainerEngine = (function () {
         gates: {}, // Cached combinational outputs across relaxation passes
       },
 
-      rackLeds: { R_L1: false, R_L2: false, R_L3: false, R_L4: false },
+      rackLeds: {
+        R_L1: false, R_L2: false, R_L3: false, R_L4: false, R_L5: false,
+        R_L6: false, R_L7: false, R_L8: false, R_L9: false, R_L10: false,
+      },
+      probeState: "float", // "hi" | "lo" | "float"
+      tbDpmText: "+0.00",
+      tbAnalogVolt: 0,
 
       // Panel P15 status snapshot for live truth tables
       p15Status: {
@@ -178,6 +192,8 @@ window.TrainerEngine = (function () {
         ["P26_40", "P26_41", "R_VCC"].forEach((s) => dsu.union("RAIL_VCC", s));
         ["P26_30", "P26_39", "P26_34", "R_GND"].forEach((s) => dsu.union("RAIL_GND", s));
       }
+      // Common Top-Board variable supply GND is tied to rack GND
+      dsu.union("RAIL_GND", "TB_VGND");
 
       // User patch cords
       const wires = state.wiresByPanel[panelId] || [];
@@ -247,13 +263,14 @@ window.TrainerEngine = (function () {
       const drivers = [
         { node: "RAIL_VCC", v: 5.0, label: "+5V Rail" },
         { node: "RAIL_GND", v: 0.0, label: "GND Rail" },
-        { node: "R_P12", v: 12.0, label: "Rack +12V" },
-        { node: "R_N12", v: -12.0, label: "Rack -12V" },
-        { node: "SW1", v: state.switches.SW1 ? 5.0 : 0.0, label: "SW1" },
-        { node: "SW2", v: state.switches.SW2 ? 5.0 : 0.0, label: "SW2" },
-        { node: "SW3", v: state.switches.SW3 ? 5.0 : 0.0, label: "SW3" },
-        { node: "SW4", v: state.switches.SW4 ? 5.0 : 0.0, label: "SW4" },
-        { node: "R_CLK", v: state.clkLevel ? 5.0 : 0.0, label: "TTL CLK" },
+        { node: "R_P12", v: 12.0, label: "Top Board +12V" },
+        { node: "R_N12", v: -12.0, label: "Top Board -12V" },
+        { node: "TB_VVAR", v: state.varVoltage, label: "Variable Supply" },
+        { node: "R_CLK", v: state.clkLevel ? 5.0 : 0.0, label: "Master TTL CLK" },
+        { node: "PSWA_P", v: state.pswA ? 5.0 : 0.0, label: "PSW A (⊓)" },
+        { node: "PSWA_N", v: state.pswA ? 0.0 : 5.0, label: "PSW A (⊔)" },
+        { node: "PSWB_P", v: (state.pswB || state.clkLevel) ? 5.0 : 0.0, label: "PSW B (⊓)" },
+        { node: "PSWB_N", v: (state.pswB || state.clkLevel) ? 0.0 : 5.0, label: "PSW B (⊔)" },
         {
           node: "FGEN_OUT",
           v: 0.0,
@@ -261,6 +278,10 @@ window.TrainerEngine = (function () {
           wave: { type: state.fgenWave, amp: state.fgenAmp, dc: 0 },
         },
       ];
+      for (let i = 1; i <= 10; i++) {
+        const k = `SW${i}`;
+        drivers.push({ node: k, v: state.switches[k] ? 5.0 : 0.0, label: k });
+      }
       return drivers;
     }
 
@@ -566,9 +587,10 @@ window.TrainerEngine = (function () {
         d3: val3 <= 9 ? String(val3) : "-",
       };
 
-      // DPM Voltmeter on DPM_VM
+      // Right-Rack DPM Voltmeter on DPM_VM - DPM_VNEG (DPM_VNEG defaults to 0V GND)
       const vmDriven = nets.isDriven("DPM_VM");
-      const vm = vmDriven ? nets.getVoltage("DPM_VM", 0) : 0;
+      const vNeg = nets.isDriven("DPM_VNEG") ? nets.getVoltage("DPM_VNEG", 0) : 0;
+      const vm = vmDriven ? nets.getVoltage("DPM_VM", 0) - vNeg : 0;
       const wave = nets.getWave("DPM_VM");
       state.dpmValue = vm;
       state.dpmWave = wave ? { ...wave, dc: vm } : vmDriven ? { type: "dc", amp: 0, dc: vm } : null;
@@ -584,13 +606,34 @@ window.TrainerEngine = (function () {
             : `${sign}${abs.toFixed(2)}`;
       }
 
-      // Rack Logic Indicators (DIO-I L1..L4 — available on all panels!)
-      state.rackLeds = {
-        R_L1: nets.isDriven("R_L1") && nets.getLogic("R_L1", 0) === 1,
-        R_L2: nets.isDriven("R_L2") && nets.getLogic("R_L2", 0) === 1,
-        R_L3: nets.isDriven("R_L3") && nets.getLogic("R_L3", 0) === 1,
-        R_L4: nets.isDriven("R_L4") && nets.getLogic("R_L4", 0) === 1,
-      };
+      // Top-Board 20V DPM (TB_DPM_P - TB_DPM_N)
+      const tbDpmDriven = nets.isDriven("TB_DPM_P");
+      const tbDpmV = tbDpmDriven
+        ? nets.getVoltage("TB_DPM_P", 0) - (nets.isDriven("TB_DPM_N") ? nets.getVoltage("TB_DPM_N", 0) : 0)
+        : 0;
+      state.tbDpmText = `${tbDpmV < -0.005 ? "-" : "+"}${Math.abs(tbDpmV).toFixed(2)}`;
+
+      // Top-Board Analog 15V Voltmeter (TB_VM_P - TB_VM_N)
+      const tbVmDriven = nets.isDriven("TB_VM_P");
+      const tbVmV = tbVmDriven
+        ? Math.abs(nets.getVoltage("TB_VM_P", 0) - (nets.isDriven("TB_VM_N") ? nets.getVoltage("TB_VM_N", 0) : 0))
+        : 0;
+      state.tbAnalogVolt = Math.min(15, tbVmV);
+
+      // Rack Logic Indicators (DIO-I L1..L10 — available on all panels!)
+      state.rackLeds = {};
+      for (let i = 1; i <= 10; i++) {
+        const lid = `R_L${i}`;
+        state.rackLeds[lid] = nets.isDriven(lid) && nets.getLogic(lid, 0) === 1;
+      }
+
+      // DIO-I Logic Probe
+      if (!nets.isDriven("PROBE_IN")) {
+        state.probeState = "float";
+      } else {
+        const pv = nets.getVoltage("PROBE_IN", 0);
+        state.probeState = pv >= 2.2 ? "hi" : "lo";
+      }
 
       // Record logic & voltage per socket for hover tooltips / UI highlights
       state.socketLogic = {};
@@ -1014,9 +1057,15 @@ window.TrainerEngine = (function () {
       return buildBaseDSU(state.activePanel, null);
     }
 
-    // Convenience: emit a clean clock pulse (0 -> 1 -> 0) so both rising & falling edge ICs trigger properly
+    // Convenience: emit clock/pulser edge
     function emitClockEdge(level) {
       state.clkLevel = level ? 1 : 0;
+      solve();
+    }
+
+    function setPulser(which, level) {
+      if (which === "A") state.pswA = level ? 1 : 0;
+      else state.pswB = level ? 1 : 0;
       solve();
     }
 
@@ -1043,6 +1092,7 @@ window.TrainerEngine = (function () {
       setWires,
       getActiveDSU,
       emitClockEdge,
+      setPulser,
       pulseReset7476,
       loadRing1000,
     };

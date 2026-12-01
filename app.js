@@ -1,12 +1,15 @@
 /* ============================================================================
- * app.js — Interactive UI, Patch-Cord Canvas, Rotary Knobs, CRO & Guide Runner
+ * app.js — Interactive Trainer Kit Controller (Full Hardware Chassis Edition)
+ * Supports TOP BOARD, DIO-I (10 LEDs, 10 Switches, PSW A/B, Logic Probe),
+ * Swappable Panels (P13, P15, P26, DIT-I), DTFFG-I (4-Digit 7-Seg, DPM, FGen)
+ * and Interactive Lab Manual Modal
  * ============================================================================ */
 
 (function () {
   const AUTO_PALETTE = [
-    "#ef4444",
+    "#e11d48",
     "#2563eb",
-    "#16a34a",
+    "#10b981",
     "#f97316",
     "#eab308",
     "#1e293b",
@@ -20,7 +23,9 @@
   let pointerPos = null;
   let wireColorMode = "auto";
   let autoColorIdx = 0;
+  let autoClkOn = false;
   let autoClkTimer = null;
+  let autoClkHz = 1;
   let activeExpId = window.TRAINER_EXPERIMENTS[0].id;
   let lastCheckMessage = null;
   let hintSockets = [];
@@ -30,60 +35,120 @@
   const panelSurfaceEl = document.getElementById("panel-surface");
   const wireLayerEl = document.getElementById("wire-layer");
   const statusTextEl = document.getElementById("status-text");
-  const statusDotEl = document.getElementById("status-dot");
   const wireCountPillEl = document.getElementById("wire-count-pill");
   const alertsBarEl = document.getElementById("alerts-bar");
   const expSelectEl = document.getElementById("experiment-select");
   const guideBodyEl = document.getElementById("guide-body");
+  const headerPwrDotEl = document.getElementById("header-pwr-dot");
+  const powerBtnEl = document.getElementById("btn-power");
+
+  // Clock / Pulser
+  const clkLedEl = document.getElementById("clk-led");
+  const btnAutoClkEl = document.getElementById("btn-auto-clk");
+  const clkFreqSelectEl = document.getElementById("clk-freq-select");
+  const btnPulseClkEl = document.getElementById("btn-pulse-clk");
+  const btnPswAEl = document.getElementById("btn-pswa");
+  const btnPswBEl = document.getElementById("btn-pswb");
+
+  // Top board
+  const tbDpmScreenEl = document.getElementById("tb-dpm-screen");
+  const tbMaScreenEl = document.getElementById("tb-ma-screen");
+  const needleVoltEl = document.getElementById("needle-volt");
+  const varSliderEl = document.getElementById("var-v-slider");
+  const varBadgeEl = document.getElementById("var-v-badge");
+
+  // Right DTFFG-I
   const segDigit4El = document.getElementById("seg-digit-4");
   const segDigit3El = document.getElementById("seg-digit-3");
+  const segDigit2El = document.getElementById("seg-digit-2");
+  const segDigit1El = document.getElementById("seg-digit-1");
   const dpmScreenEl = document.getElementById("dpm-screen");
-  const powerBtnEl = document.getElementById("btn-power");
-  const clkLedEl = document.getElementById("clk-led");
-  const pswbBtnEl = document.getElementById("btn-pswb");
-  const chkAutoClkEl = document.getElementById("chk-auto-clk");
   const croCanvas = document.getElementById("mini-cro");
   const croCtx = croCanvas.getContext("2d");
 
-  /* -------------------- 1. BUILD LEFT RACK SWITCHES -------------------- */
-  function buildLeftSwitches() {
-    const container = document.getElementById("logic-switches-container");
-    container.innerHTML = "";
-    ["SW1", "SW2", "SW3", "SW4"].forEach((sw, idx) => {
-      const item = document.createElement("div");
-      item.className = "sw-item";
-      item.innerHTML = `
-        <div class="sw-info">
-          <span class="sw-name">${sw}</span>
-          <span class="sw-state-tag" id="tag-${sw}">L (0)</span>
-        </div>
-        <button class="toggle-lever" id="lever-${sw}" title="Toggle ${sw} between LOW (0V) and HIGH (+5V)"></button>
-        <div class="socket-anchor" data-socket-id="${sw}" title="${sw} Output (IP${idx + 1})"></div>
-      `;
-      container.appendChild(item);
+  // Probe
+  const probeHiEl = document.getElementById("probe-hi");
+  const probeLoEl = document.getElementById("probe-lo");
 
-      item.querySelector(`#lever-${sw}`).addEventListener("click", () => {
+  // Mini Experiment Card & Lab Manual Modal
+  const miniProgressEl = document.getElementById("mini-progress");
+  const miniExpTitleEl = document.getElementById("mini-exp-title");
+  const miniExpDescEl = document.getElementById("mini-exp-desc");
+  const miniHelperBtnEl = document.getElementById("btn-exp-helper-inline");
+  const miniCheckMsgEl = document.getElementById("mini-check-msg");
+  const manualModalEl = document.getElementById("manual-modal");
+  const modalExpTitleEl = document.getElementById("modal-exp-title");
+  const modalExpSubEl = document.getElementById("modal-exp-sub");
+
+  /* -------------------- 1. BUILD DIO-I (10 LEDs + 10 SWITCHES) -------------------- */
+  function buildDioPanel() {
+    const ledsWrap = document.getElementById("dio-leds-container");
+    ledsWrap.innerHTML = "";
+    for (let i = 1; i <= 10; i++) {
+      const cell = document.createElement("div");
+      cell.className = "dio-led-cell";
+      cell.innerHTML = `
+        <div class="dio-led" id="led-R_L${i}" title="Logic Indicator L${i}"></div>
+        <span class="dio-lbl">L${i}</span>
+        <button type="button" class="jack" data-socket-id="R_L${i}" title="Logic Indicator L${i} Input"></button>
+      `;
+      ledsWrap.appendChild(cell);
+    }
+
+    const swWrap = document.getElementById("dio-switches-container");
+    swWrap.innerHTML = "";
+    for (let i = 1; i <= 10; i++) {
+      const sw = `SW${i}`;
+      const cell = document.createElement("div");
+      cell.className = "dio-sw-cell";
+      cell.innerHTML = `
+        <button type="button" class="toggle-lever" id="lever-${sw}" title="Toggle ${sw} between LOW (0V) and HIGH (+5V)"></button>
+        <span class="dio-lbl">${sw}</span>
+        <button type="button" class="jack" data-socket-id="${sw}" title="${sw} Output (IP${i})"></button>
+      `;
+      swWrap.appendChild(cell);
+
+      cell.querySelector(`#lever-${sw}`).addEventListener("click", () => {
         engine.state.switches[sw] = engine.state.switches[sw] ? 0 : 1;
         engine.solve();
         syncUI();
       });
+    }
+  }
+
+  /* -------------------- 2. RENDER CENTER PANEL (P13 / P15 / P26 / DIT1) -------------------- */
+  function toPctX(x) {
+    return `${(x / 720) * 100}%`;
+  }
+  function toPctY(y) {
+    return `${(y / 540) * 100}%`;
+  }
+
+  function bindAllStaticJacks() {
+    chassisEl.querySelectorAll(".jack[data-socket-id]").forEach((el) => {
+      if (!el.dataset.bound) {
+        el.dataset.bound = "1";
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          handleSocketClick(el.dataset.socketId);
+        });
+      }
     });
   }
 
-  /* -------------------- 2. RENDER CENTER PANEL (P13 / P26) -------------------- */
   function renderActivePanel() {
     const panel = window.TRAINER_PANELS[engine.state.activePanel];
     panelSurfaceEl.classList.toggle("compact-sockets", !!panel.compactSockets);
     panelSurfaceEl.innerHTML = panel.buildSvg();
 
-    // Render interactive sockets
+    // Render panel sockets using percentage coordinates so they scale cleanly with the 780x585 bay
     for (const sk of panel.sockets) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "socket-btn";
       btn.dataset.socketId = sk.id;
-      btn.style.left = `${sk.x}px`;
-      btn.style.top = `${sk.y}px`;
+      btn.style.left = toPctX(sk.x);
+      btn.style.top = toPctY(sk.y);
       btn.title = `Pin ${sk.num}: ${sk.label}`;
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -97,18 +162,18 @@
       const el = document.createElement("div");
       el.className = "panel-led";
       el.id = `led-${led.id}`;
-      el.style.left = `${led.x}px`;
-      el.style.top = `${led.y}px`;
+      el.style.left = toPctX(led.x);
+      el.style.top = toPctY(led.y);
       el.title = led.label;
       panelSurfaceEl.appendChild(el);
     }
 
-    // Render P26 Rotary Potentiometers (drag up/down or scroll wheel!)
+    // Render P26 Rotary Potentiometers
     for (const pot of panel.pots) {
       const wrap = document.createElement("div");
       wrap.className = "pot-knob-wrap";
-      wrap.style.left = `${pot.x}px`;
-      wrap.style.top = `${pot.y}px`;
+      wrap.style.left = toPctX(pot.x);
+      wrap.style.top = toPctY(pot.y);
       wrap.innerHTML = `
         <div class="pot-knob" id="knob-${pot.id}" title="Drag up/down or scroll to adjust ${pot.id} (-5V to +5V)">
           <div class="pot-pointer" id="ptr-${pot.id}"></div>
@@ -156,14 +221,14 @@
       );
     }
 
-    // Render P26 R-2R DAC toggle switches
+    // Render P26 R-2R switches
     for (const sw of panel.r2rSwitches) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "r2r-switch";
       btn.id = `r2r-${sw.id}`;
-      btn.style.left = `${sw.x}px`;
-      btn.style.top = `${sw.y}px`;
+      btn.style.left = toPctX(sw.x);
+      btn.style.top = toPctY(sw.y);
       btn.textContent = "0";
       btn.title = `Toggle ${sw.label} (0 = Lo, 1 = Hi)`;
       btn.addEventListener("click", () => {
@@ -174,24 +239,14 @@
       panelSurfaceEl.appendChild(btn);
     }
 
-    // Bind rack sockets once (safe to re-bind idempotently)
-    document.querySelectorAll(".socket-anchor").forEach((el) => {
-      if (!el.dataset.bound) {
-        el.dataset.bound = "1";
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          handleSocketClick(el.dataset.socketId);
-        });
-      }
-    });
-
+    bindAllStaticJacks();
     selectedSocketId = null;
     hintSockets = [];
     engine.solve();
     syncUI();
   }
 
-  /* -------------------- 3. PATCH CORD WIRING INTERACTION -------------------- */
+  /* -------------------- 3. PATCH CORD WIRING -------------------- */
   function getSocketElement(socketId) {
     return chassisEl.querySelector(`[data-socket-id="${socketId}"]`);
   }
@@ -219,14 +274,17 @@
     if (id.startsWith("P15_")) return `P15 Pin ${id.slice(4)}`;
     if (id.startsWith("P26_")) return `P26 Pin ${id.slice(4)}`;
     if (id.startsWith("DIT1_")) return `DIT-I Pin ${id.slice(5)}`;
-    if (id.startsWith("R_L")) return `Indicator ${id.slice(2)}`;
-    if (id === "R_CLK") return "TTL CLK O/P";
-    if (id === "R_VCC") return "Rack +5V";
-    if (id === "R_GND") return "Rack GND";
-    if (id === "R_P12") return "Rack +12V";
-    if (id === "R_N12") return "Rack -12V";
+    if (id.startsWith("R_L")) return `DIO-I ${id.slice(2)}`;
+    if (id === "R_CLK") return "Master CLK O/P";
+    if (id === "R_VCC") return "Top Board +5V";
+    if (id === "R_GND") return "Top Board GND";
+    if (id === "R_P12") return "Top Board +12V";
+    if (id === "R_N12") return "Top Board -12V";
+    if (id === "TB_VVAR") return "Variable Supply (Vvar)";
     if (id === "DPM_VM") return "DPM Vm(+)";
+    if (id === "DPM_VNEG") return "DPM Vm(-)";
     if (id === "FGEN_OUT") return "Func Gen O/P";
+    if (id === "PROBE_IN") return "Logic Probe Input";
     return id;
   }
 
@@ -234,15 +292,13 @@
     hintSockets = [];
     if (!selectedSocketId) {
       selectedSocketId = socketId;
-      statusDotEl.classList.add("wiring");
-      statusTextEl.textContent = `Wiring from ${formatSocketName(socketId)} — click destination socket (or Esc to cancel).`;
+      statusTextEl.textContent = `Wiring from ${formatSocketName(socketId)} — click destination jack (Esc to cancel).`;
       syncUI();
       return;
     }
 
     if (selectedSocketId === socketId) {
       selectedSocketId = null;
-      statusDotEl.classList.remove("wiring");
       statusTextEl.textContent = "Selection cancelled.";
       syncUI();
       return;
@@ -250,13 +306,12 @@
 
     const added = engine.addWire(selectedSocketId, socketId, pickNextColor());
     if (added) {
-      statusTextEl.textContent = `Connected ${formatSocketName(selectedSocketId)} ↔ ${formatSocketName(socketId)}. Click any wire to unplug.`;
+      statusTextEl.textContent = `Connected ${formatSocketName(selectedSocketId)} ↔ ${formatSocketName(socketId)}. Click any cord to unplug.`;
     } else {
-      statusTextEl.textContent = `Wire between ${formatSocketName(selectedSocketId)} and ${formatSocketName(socketId)} already exists.`;
+      statusTextEl.textContent = `Cord between ${formatSocketName(selectedSocketId)} and ${formatSocketName(socketId)} already exists.`;
     }
     selectedSocketId = null;
     pointerPos = null;
-    statusDotEl.classList.remove("wiring");
     lastCheckMessage = null;
     syncUI();
   }
@@ -272,8 +327,7 @@
     if (selectedSocketId) {
       selectedSocketId = null;
       pointerPos = null;
-      statusDotEl.classList.remove("wiring");
-      statusTextEl.textContent = "Selection cancelled.";
+      statusTextEl.textContent = "Click any jack socket to start a patch cord.";
       syncUI();
     }
   });
@@ -282,7 +336,7 @@
     const dx = p2.x - p1.x;
     const dy = p2.y - p1.y;
     const dist = Math.hypot(dx, dy);
-    const sag = Math.min(95, 22 + dist * 0.22 + ((seed % 5) - 2) * 5);
+    const sag = Math.min(88, 18 + dist * 0.19 + ((seed % 5) - 2) * 5);
     const cx = (p1.x + p2.x) / 2;
     const cy = Math.max(p1.y, p2.y) + sag;
     return `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
@@ -292,14 +346,12 @@
     const wires = engine.state.wiresByPanel[engine.state.activePanel] || [];
     wireCountPillEl.textContent = `${wires.length} cord${wires.length === 1 ? "" : "s"}`;
 
-    // Count stacked plugs per socket
     const counts = {};
     for (const w of wires) {
       counts[w.a] = (counts[w.a] || 0) + 1;
       counts[w.b] = (counts[w.b] || 0) + 1;
     }
 
-    // Update socket badges + selected/hint styles
     chassisEl.querySelectorAll("[data-socket-id]").forEach((el) => {
       const id = el.dataset.socketId;
       el.classList.toggle("selected", id === selectedSocketId);
@@ -321,7 +373,6 @@
       }
     });
 
-    // Render SVG cords
     const parts = [];
     wires.forEach((w, idx) => {
       const p1 = getSocketCenter(w.a);
@@ -335,13 +386,12 @@
           <path class="wire-path-hit" d="${d}">
             <title>Click to unplug: ${formatSocketName(w.a)} ↔ ${formatSocketName(w.b)}</title>
           </path>
-          <circle class="wire-plug" cx="${p1.x}" cy="${p1.y}" r="5" fill="${w.color}"/>
-          <circle class="wire-plug" cx="${p2.x}" cy="${p2.y}" r="5" fill="${w.color}"/>
+          <circle class="wire-plug" cx="${p1.x}" cy="${p1.y}" r="4.8" fill="${w.color}"/>
+          <circle class="wire-plug" cx="${p2.x}" cy="${p2.y}" r="4.8" fill="${w.color}"/>
         </g>
       `);
     });
 
-    // Live preview cord while connecting
     if (selectedSocketId && pointerPos) {
       const p1 = getSocketCenter(selectedSocketId);
       if (p1) {
@@ -351,12 +401,10 @@
     }
 
     wireLayerEl.innerHTML = parts.join("");
-
     wireLayerEl.querySelectorAll(".wire-group").forEach((g) => {
       g.addEventListener("click", (e) => {
         e.stopPropagation();
-        const wid = g.dataset.wireId;
-        engine.removeWire(wid);
+        engine.removeWire(g.dataset.wireId);
         lastCheckMessage = null;
         statusTextEl.textContent = "Unplugged patch cord.";
         syncUI();
@@ -364,49 +412,78 @@
     });
   }
 
-  /* -------------------- 4. CLOCK PULSER & AUTO CLOCK -------------------- */
-  function pulseClockOnce() {
-    pswbBtnEl.classList.add("pressed");
+  /* -------------------- 4. CLOCK GENERATOR & DUAL PULSERS -------------------- */
+  function pulseMasterClock() {
+    btnPulseClkEl.classList.add("pressed");
+    btnPswBEl.classList.add("pressed");
     engine.emitClockEdge(1);
     syncUI();
     setTimeout(() => {
-      pswbBtnEl.classList.remove("pressed");
+      btnPulseClkEl.classList.remove("pressed");
+      btnPswBEl.classList.remove("pressed");
       engine.emitClockEdge(0);
       syncUI();
-    }, 110);
+    }, 105);
   }
 
-  pswbBtnEl.addEventListener("mousedown", (e) => {
+  btnPulseClkEl.addEventListener("click", pulseMasterClock);
+
+  btnPswAEl.addEventListener("mousedown", (e) => {
     e.preventDefault();
-    pswbBtnEl.classList.add("pressed");
+    btnPswAEl.classList.add("pressed");
+    engine.setPulser("A", 1);
+    syncUI();
+  });
+
+  btnPswBEl.addEventListener("mousedown", (e) => {
+    e.preventDefault();
+    btnPswBEl.classList.add("pressed");
     engine.emitClockEdge(1);
+    engine.setPulser("B", 1);
     syncUI();
   });
 
   window.addEventListener("mouseup", () => {
-    if (pswbBtnEl.classList.contains("pressed")) {
-      pswbBtnEl.classList.remove("pressed");
+    if (btnPswAEl.classList.contains("pressed")) {
+      btnPswAEl.classList.remove("pressed");
+      engine.setPulser("A", 0);
+      syncUI();
+    }
+    if (btnPswBEl.classList.contains("pressed")) {
+      btnPswBEl.classList.remove("pressed");
       engine.emitClockEdge(0);
+      engine.setPulser("B", 0);
       syncUI();
     }
   });
 
-  chkAutoClkEl.addEventListener("change", () => {
-    if (chkAutoClkEl.checked) {
-      if (autoClkTimer) clearInterval(autoClkTimer);
+  function restartAutoClock() {
+    if (autoClkTimer) clearInterval(autoClkTimer);
+    autoClkTimer = null;
+    if (autoClkOn) {
+      const halfPeriodMs = Math.round(500 / autoClkHz);
       autoClkTimer = setInterval(() => {
         engine.emitClockEdge(engine.state.clkLevel ? 0 : 1);
         syncUI();
-      }, 500);
-    } else {
-      clearInterval(autoClkTimer);
-      autoClkTimer = null;
-      engine.emitClockEdge(0);
-      syncUI();
+      }, halfPeriodMs);
     }
+  }
+
+  btnAutoClkEl.addEventListener("click", () => {
+    autoClkOn = !autoClkOn;
+    btnAutoClkEl.textContent = autoClkOn ? "Auto CLK: ON" : "Auto CLK: OFF";
+    btnAutoClkEl.classList.toggle("active", autoClkOn);
+    if (!autoClkOn) engine.emitClockEdge(0);
+    restartAutoClock();
+    syncUI();
   });
 
-  /* -------------------- 5. EXPERIMENTS SIDEBAR & CHECKER -------------------- */
+  clkFreqSelectEl.addEventListener("change", () => {
+    autoClkHz = Number(clkFreqSelectEl.value);
+    restartAutoClock();
+  });
+
+  /* -------------------- 5. EXPERIMENTS, MINI CARD & LAB MANUAL MODAL -------------------- */
   function populateExperimentDropdown() {
     expSelectEl.innerHTML = "";
     window.TRAINER_EXPERIMENTS.forEach((exp) => {
@@ -428,7 +505,6 @@
     document.querySelectorAll(".tab-btn").forEach((b) =>
       b.classList.toggle("active", b.dataset.panel === panelId)
     );
-    // Pick first matching experiment for this panel if current belongs to the other
     const curExp = getActiveExp();
     if (!curExp || curExp.panel !== panelId) {
       const match = window.TRAINER_EXPERIMENTS.find((e) => e.panel === panelId);
@@ -449,7 +525,19 @@
     }));
   }
 
-  function renderGuideSidebar() {
+  function triggerHelperAction(exp) {
+    if (!exp || !exp.helperAction) return;
+    if (exp.helperAction.type === "reset7476") {
+      engine.pulseReset7476();
+      statusTextEl.textContent = "Cleared all four 7476 flip-flops to 0000.";
+    } else if (exp.helperAction.type === "loadRing1000") {
+      engine.loadRing1000();
+      statusTextEl.textContent = "Loaded initial Ring Counter state 1000 (LED1 ON).";
+    }
+    syncUI();
+  }
+
+  function renderExperimentGuides() {
     const exp = getActiveExp();
     if (!exp) return;
 
@@ -457,27 +545,36 @@
     const doneCount = results.filter((r) => r.done).length;
     const total = results.length;
 
-    let html = "";
-    if (lastCheckMessage) {
-      html += `<div class="check-result ${lastCheckMessage.ok ? "pass" : "partial"}">${lastCheckMessage.text}</div>`;
+    // Update bottom-right mini card
+    miniExpTitleEl.textContent = exp.title;
+    miniExpDescEl.textContent = exp.summary;
+    miniProgressEl.textContent = `${doneCount}/${total}`;
+    miniProgressEl.classList.toggle("complete", doneCount === total && total > 0);
+
+    if (exp.helperAction) {
+      miniHelperBtnEl.hidden = false;
+      miniHelperBtnEl.textContent = exp.helperAction.label;
+    } else {
+      miniHelperBtnEl.hidden = true;
     }
 
-    html += `
-      <div class="exp-card">
-        <h3>${exp.title}</h3>
-        <p>${exp.summary}</p>
-        <div class="tip-box">${exp.tip}</div>
-        ${
-          exp.helperAction
-            ? `<button class="helper-btn" id="btn-exp-helper">${exp.helperAction.label}</button>`
-            : ""
-        }
-      </div>
-    `;
+    if (lastCheckMessage) {
+      miniCheckMsgEl.hidden = false;
+      miniCheckMsgEl.className = `mini-check-msg ${lastCheckMessage.ok ? "pass" : "partial"}`;
+      miniCheckMsgEl.textContent = lastCheckMessage.text;
+    } else {
+      miniCheckMsgEl.hidden = true;
+    }
+
+    // Update Lab Manual modal content
+    modalExpTitleEl.textContent = exp.title;
+    modalExpSubEl.textContent = exp.summary;
+
+    let html = `<div class="tip-box"><strong>Lab Tip:</strong> ${exp.tip}</div>`;
 
     html += `
       <div class="exp-card">
-        <h3>Wiring Checklist (${doneCount}/${total}) <span style="font-weight:500;color:#94a3b8;font-size:10.5px;">— click item to highlight pins</span></h3>
+        <h3>Wiring Checklist (${doneCount}/${total}) <span style="font-weight:500;color:#94a3b8;font-size:11px;">— click any row to highlight its pins on the trainer</span></h3>
         <ul class="checklist">
           ${results
             .map(
@@ -515,93 +612,91 @@
 
     guideBodyEl.innerHTML = html;
 
-    // Bind checklist highlight click
     guideBodyEl.querySelectorAll(".checklist li").forEach((li) => {
       li.addEventListener("click", () => {
         const idx = Number(li.dataset.checkIdx);
         const item = exp.checks[idx];
         if (item && item.hint) {
           hintSockets = item.hint;
-          statusTextEl.textContent = `Hint highlighted in green: connect ${formatSocketName(item.hint[0])} ↔ ${formatSocketName(item.hint[1])}`;
+          manualModalEl.hidden = true;
+          statusTextEl.textContent = `Highlighted in green: connect ${formatSocketName(item.hint[0])} ↔ ${formatSocketName(item.hint[1])}`;
           renderWires();
         }
       });
     });
-
-    // Bind helper button (e.g., Reset 7476 to 0000 or Load 1000)
-    const helperBtn = document.getElementById("btn-exp-helper");
-    if (helperBtn && exp.helperAction) {
-      helperBtn.addEventListener("click", () => {
-        if (exp.helperAction.type === "reset7476") {
-          engine.pulseReset7476();
-          statusTextEl.textContent = "Cleared all four 7476 flip-flops to 0000.";
-        } else if (exp.helperAction.type === "loadRing1000") {
-          engine.loadRing1000();
-          statusTextEl.textContent = "Loaded initial Ring Counter state 1000 (LED1 ON).";
-        }
-        syncUI();
-      });
-    }
   }
 
   /* -------------------- 6. SYNC ALL VISUAL INDICATORS -------------------- */
   function syncUI() {
     const st = engine.state;
 
-    // Switches
-    ["SW1", "SW2", "SW3", "SW4"].forEach((sw) => {
-      const val = st.switches[sw];
+    // Power
+    powerBtnEl.classList.toggle("on", st.powerOn);
+    headerPwrDotEl.classList.toggle("on", st.powerOn);
+
+    // 10 DIO-I Data Switches
+    for (let i = 1; i <= 10; i++) {
+      const sw = `SW${i}`;
       const lever = document.getElementById(`lever-${sw}`);
-      const tag = document.getElementById(`tag-${sw}`);
-      if (lever) lever.classList.toggle("high", !!val);
-      if (tag) {
-        tag.classList.toggle("high", !!val);
-        tag.textContent = val ? "H (1)" : "L (0)";
-      }
-    });
+      if (lever) lever.classList.toggle("high", !!st.switches[sw]);
+    }
+
+    // 10 DIO-I Logic Indicator LEDs
+    for (let i = 1; i <= 10; i++) {
+      const lid = `R_L${i}`;
+      const el = document.getElementById(`led-${lid}`);
+      if (el) el.classList.toggle("on", st.powerOn && !!st.rackLeds[lid]);
+    }
+
+    // DIO-I Logic Probe
+    probeHiEl.classList.toggle("hi-on", st.powerOn && st.probeState === "hi");
+    probeLoEl.classList.toggle("lo-on", st.powerOn && st.probeState === "lo");
 
     // Clock LED
     clkLedEl.classList.toggle("on", st.powerOn && !!st.clkLevel);
 
-    // Power Button
-    powerBtnEl.classList.toggle("on", st.powerOn);
+    // Top Board DPM + Analog Needle
+    tbDpmScreenEl.textContent = st.powerOn ? st.tbDpmText : "";
+    tbDpmScreenEl.classList.toggle("off", !st.powerOn);
+    tbMaScreenEl.textContent = st.powerOn ? "0.0" : "";
+    tbMaScreenEl.classList.toggle("off", !st.powerOn);
 
-    // 7-Segment Displays
+    const frac = st.powerOn ? Math.max(0, Math.min(1, st.tbAnalogVolt / 15)) : 0;
+    const angleDeg = -65 + frac * 130; // -65° (0V) to +65° (15V)
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    const nx = 55 + Math.cos(rad) * 34;
+    const ny = 48 + Math.sin(rad) * 34;
+    needleVoltEl.setAttribute("x2", nx.toFixed(1));
+    needleVoltEl.setAttribute("y2", ny.toFixed(1));
+
+    // Right 4-Digit 7-Segment Display
     segDigit4El.textContent = st.powerOn ? st.segDigits.d4 : "";
     segDigit3El.textContent = st.powerOn ? st.segDigits.d3 : "";
-    segDigit4El.classList.toggle("off", !st.powerOn);
-    segDigit3El.classList.toggle("off", !st.powerOn);
+    segDigit2El.textContent = st.powerOn ? "0" : "";
+    segDigit1El.textContent = st.powerOn ? "0" : "";
+    [segDigit4El, segDigit3El, segDigit2El, segDigit1El].forEach((el) =>
+      el.classList.toggle("off", !st.powerOn)
+    );
 
-    // DPM Screen
+    // Right DPM Screen
     dpmScreenEl.textContent = st.powerOn ? st.dpmText : "";
     dpmScreenEl.classList.toggle("off", !st.powerOn);
 
-    // Left Rack Logic Indicators (DIO-I L1..L4)
-    ["R_L1", "R_L2", "R_L3", "R_L4"].forEach((lid) => {
-      const el = document.getElementById(`led-${lid}`);
-      if (el) el.classList.toggle("on", !!st.rackLeds[lid]);
-    });
-
-    // Panel LEDs
+    // Center Panel LEDs
     const panel = window.TRAINER_PANELS[st.activePanel];
     for (const led of panel.leds) {
       const el = document.getElementById(`led-${led.id}`);
       if (el) el.classList.toggle("on", !!st.leds[led.id]);
     }
 
-    // P26 Pots & R-2R switches
+    // P26 Pots & R-2R
     if (st.activePanel === "P26") {
       for (const pot of panel.pots) {
         const v = st.pots[pot.id];
         const ptr = document.getElementById(`ptr-${pot.id}`);
         const read = document.getElementById(`val-${pot.id}`);
-        if (ptr) {
-          const deg = (v / 5.0) * 135; // -135° to +135°
-          ptr.style.transform = `rotate(${deg}deg)`;
-        }
-        if (read) {
-          read.textContent = `${v >= 0 ? "+" : ""}${v.toFixed(2)}V`;
-        }
+        if (ptr) ptr.style.transform = `rotate(${(v / 5.0) * 135}deg)`;
+        if (read) read.textContent = `${v >= 0 ? "+" : ""}${v.toFixed(2)}V`;
       }
       for (const sw of panel.r2rSwitches) {
         const btn = document.getElementById(`r2r-${sw.id}`);
@@ -613,7 +708,7 @@
       }
     }
 
-    // Alerts / Warnings
+    // Alerts
     if (st.warnings.length > 0) {
       alertsBarEl.hidden = false;
       alertsBarEl.innerHTML = st.warnings.map((w) => `<div>⚠ ${w}</div>`).join("");
@@ -622,20 +717,19 @@
     }
 
     renderWires();
-    renderGuideSidebar();
+    renderExperimentGuides();
   }
 
-  /* -------------------- 7. LIVE MINI-CRO ANIMATION -------------------- */
+  /* -------------------- 7. MINI-CRO LIVE WAVEFORM -------------------- */
   function drawMiniCRO() {
     const w = croCanvas.width;
     const h = croCanvas.height;
     croCtx.fillStyle = "#061b12";
     croCtx.fillRect(0, 0, w, h);
 
-    // Grid
     croCtx.strokeStyle = "rgba(34, 197, 94, 0.16)";
     croCtx.lineWidth = 1;
-    for (let x = 0; x <= w; x += 24) {
+    for (let x = 0; x <= w; x += 26) {
       croCtx.beginPath();
       croCtx.moveTo(x, 0);
       croCtx.lineTo(x, h);
@@ -655,9 +749,8 @@
       for (let x = 0; x < w; x++) {
         const t = (x / w) * Math.PI * 4 + engine.state.fgenPhase;
         let v = dc;
-        if (type === "sine") {
-          v = amp * Math.sin(t);
-        } else if (type === "tri") {
+        if (type === "sine") v = amp * Math.sin(t);
+        else if (type === "tri") {
           const norm = ((t / (Math.PI * 2)) % 1 + 1) % 1;
           v = amp * (norm < 0.5 ? 4 * norm - 1 : 3 - 4 * norm);
         }
@@ -667,20 +760,17 @@
       }
       croCtx.stroke();
     }
-
     requestAnimationFrame(drawMiniCRO);
   }
 
-  /* -------------------- 8. GLOBAL EVENT LISTENERS -------------------- */
+  /* -------------------- 8. GLOBAL LISTENERS -------------------- */
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchPanel(btn.dataset.panel));
   });
 
   document.querySelectorAll("#wire-color-picker .swatch").forEach((sw) => {
     sw.addEventListener("click", () => {
-      document
-        .querySelectorAll("#wire-color-picker .swatch")
-        .forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll("#wire-color-picker .swatch").forEach((b) => b.classList.remove("active"));
       sw.classList.add("active");
       wireColorMode = sw.dataset.color;
     });
@@ -702,6 +792,13 @@
   powerBtnEl.addEventListener("click", () => {
     engine.state.powerOn = !engine.state.powerOn;
     if (engine.state.powerOn) engine.resetICs();
+    engine.solve();
+    syncUI();
+  });
+
+  varSliderEl.addEventListener("input", () => {
+    engine.state.varVoltage = Number(varSliderEl.value);
+    varBadgeEl.textContent = `${engine.state.varVoltage.toFixed(1)} V`;
     engine.solve();
     syncUI();
   });
@@ -745,6 +842,8 @@
     }
   });
 
+  miniHelperBtnEl.addEventListener("click", () => triggerHelperAction(getActiveExp()));
+
   document.getElementById("btn-check-wiring").addEventListener("click", () => {
     const exp = getActiveExp();
     if (!exp) return;
@@ -753,18 +852,18 @@
     if (missing.length === 0 && engine.state.warnings.length === 0) {
       lastCheckMessage = {
         ok: true,
-        text: `All ${results.length}/${results.length} connections verified! Ready to run & test.`,
+        text: `All ${results.length}/${results.length} connections verified! Ready to run.`,
       };
     } else if (missing.length === 0) {
       lastCheckMessage = {
         ok: false,
-        text: `All required wires are present, but check the red warning banner below the kit!`,
+        text: "All required wires present — check the warning bar below the kit.",
       };
     } else {
       hintSockets = missing[0].hint || [];
       lastCheckMessage = {
         ok: false,
-        text: `${results.length - missing.length}/${results.length} complete. Next missing: ${missing[0].label}`,
+        text: `${results.length - missing.length}/${results.length} done. Next: ${missing[0].label}`,
       };
     }
     syncUI();
@@ -780,23 +879,39 @@
     if (exp.onAutoWire) exp.onAutoWire(engine);
     lastCheckMessage = {
       ok: true,
-      text: `Auto-wired "${exp.title}"! Use PSWB / switches / knobs to test it.`,
+      text: `Auto-wired "${exp.title}"! Use Pulse CLK / switches / knobs to test.`,
     };
     hintSockets = [];
     syncUI();
   });
 
-  // Keyboard shortcuts: Space = pulse clock, Escape = cancel wiring, Ctrl+Z = undo wire
+  // Lab Manual Modal
+  const openManual = () => {
+    manualModalEl.hidden = false;
+    renderExperimentGuides();
+  };
+  document.getElementById("btn-lab-manual").addEventListener("click", openManual);
+  document.getElementById("btn-open-manual-2").addEventListener("click", openManual);
+  document.getElementById("btn-close-modal").addEventListener("click", () => {
+    manualModalEl.hidden = true;
+  });
+  manualModalEl.addEventListener("click", (e) => {
+    if (e.target === manualModalEl) manualModalEl.hidden = true;
+  });
+
+  // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-    if (e.code === "Escape" && selectedSocketId) {
-      selectedSocketId = null;
-      pointerPos = null;
-      statusDotEl.classList.remove("wiring");
-      syncUI();
+    if (e.code === "Escape") {
+      manualModalEl.hidden = true;
+      if (selectedSocketId) {
+        selectedSocketId = null;
+        pointerPos = null;
+        syncUI();
+      }
     } else if (e.code === "Space") {
       e.preventDefault();
-      pulseClockOnce();
+      pulseMasterClock();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       engine.undoWire();
@@ -807,7 +922,7 @@
   window.addEventListener("resize", () => renderWires());
 
   /* -------------------- 9. BOOT -------------------- */
-  buildLeftSwitches();
+  buildDioPanel();
   populateExperimentDropdown();
   renderActivePanel();
   drawMiniCRO();

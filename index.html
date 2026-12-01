@@ -3,231 +3,421 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Virtual Electronics Lab Trainer — Panel P13 &amp; P26</title>
+  <title>Digital &amp; Analog IC Trainer Kit — P13, P15, P26 &amp; DIT-I</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- TOP NAVIGATION BAR (Matches Reference Aesthetic) -->
   <header class="topbar">
+    <div class="topbar-row1">
       <div class="brand">
-        <div class="brand-badge">LAB</div>
-        <div>
-          <h1>Virtual Digital &amp; Analog Trainer Kit</h1>
-          <p class="subtitle">Interactive Simulator for <strong>Panel P13</strong>, <strong>Panel P15</strong>, <strong>Panel P26</strong> &amp; <strong>Digital IC Trainer I (DIT-I)</strong></p>
-        </div>
+        <span class="pwr-status-dot on" id="header-pwr-dot"></span>
+        <h1>DIGITAL IC TRAINER KIT</h1>
+        <span class="brand-pill">LAB SIMULATOR</span>
+      </div>
+      <p class="subtitle">Interactive Patch-Cord Simulator &bull; P13 Flip-Flops &amp; Counters &bull; P15 Adders &amp; ALU &bull; P26 MUX/DEMUX/ADC/DAC &bull; DIT-I 9-IC Board</p>
+    </div>
+
+    <div class="topbar-row2">
+      <div class="panel-switcher" role="tablist" aria-label="Select Experiment Panel">
+        <button id="btn-panel-dit1" class="tab-btn" data-panel="DIT1">DIT-I: Logic ICs (9 ICs)</button>
+        <button id="btn-panel-p13" class="tab-btn active" data-panel="P13">P13: Flip-Flops &amp; Counters</button>
+        <button id="btn-panel-p26" class="tab-btn" data-panel="P26">P26: MUX / DEMUX / ADC / DAC</button>
+        <button id="btn-panel-p15" class="tab-btn" data-panel="P15">P15: Adders &amp; 74181 ALU</button>
       </div>
 
-      <div class="topbar-controls">
-        <div class="panel-switcher" role="tablist" aria-label="Select Experiment Panel">
-          <button id="btn-panel-p13" class="tab-btn active" data-panel="P13">P13 — Flip-Flops</button>
-          <button id="btn-panel-p15" class="tab-btn" data-panel="P15">P15 — Adders &amp; ALU</button>
-          <button id="btn-panel-p26" class="tab-btn" data-panel="P26">P26 — MUX &amp; ADC/DAC</button>
-          <button id="btn-panel-dit1" class="tab-btn" data-panel="DIT1">DIT-I — 9-IC Digital</button>
-        </div>
-
-      <div class="wire-tools">
-        <span class="tool-label">Wire:</span>
-        <div class="color-picker" id="wire-color-picker" title="Select Patch Cord Color">
-          <button class="swatch active" data-color="auto" title="Auto Cycle Colors">A</button>
-          <button class="swatch" data-color="#ef4444" style="background:#ef4444" title="Red"></button>
-          <button class="swatch" data-color="#1e293b" style="background:#1e293b" title="Black"></button>
-          <button class="swatch" data-color="#2563eb" style="background:#2563eb" title="Blue"></button>
-          <button class="swatch" data-color="#eab308" style="background:#eab308" title="Yellow"></button>
-          <button class="swatch" data-color="#16a34a" style="background:#16a34a" title="Green"></button>
-          <button class="swatch" data-color="#f97316" style="background:#f97316" title="Orange"></button>
-        </div>
-        <button id="btn-undo-wire" class="action-btn" title="Undo last patch cord (Ctrl+Z)">Undo</button>
-        <button id="btn-clear-wires" class="action-btn danger" title="Remove all patch cords on current panel">Clear Wires</button>
+      <div class="topbar-actions">
+        <select id="experiment-select" class="preset-select" title="Select Guided Experiment Preset"></select>
+        <button id="btn-auto-wire" class="top-btn teal" title="Auto-connect all wires for the selected experiment">Auto-Wire</button>
+        <button id="btn-lab-manual" class="top-btn outline" title="Open interactive wiring checklist &amp; live truth table">Lab Manual</button>
+        <button id="btn-undo-wire" class="top-btn subtle" title="Undo last patch cord (Ctrl+Z)">Undo</button>
+        <button id="btn-clear-wires" class="top-btn danger" title="Remove all patch cords on current panel">Clear Wires</button>
+        <label class="pwr-switch-wrap" title="Main Trainer Power ON / OFF">
+          <span>PWR</span>
+          <button id="btn-power" class="pwr-toggle on" type="button" aria-label="Toggle Power">✓</button>
+        </label>
       </div>
     </div>
   </header>
 
-  <main class="workspace">
-    <!-- TRAINER CHASSIS -->
-    <section class="trainer-stage">
-      <div class="status-banner" id="status-banner">
-        <span class="status-dot" id="status-dot"></span>
-        <span id="status-text">Click any socket, then click a second socket to plug a patch cord. Click any cord to unplug it.</span>
-        <span class="wire-count-pill" id="wire-count-pill">0 cords</span>
-      </div>
+  <!-- MAIN BENCH AREA -->
+  <main class="bench-scroll">
+    <div class="trainer-chassis" id="trainer-chassis">
 
-      <div class="trainer-scroll">
-        <div class="trainer-chassis" id="trainer-chassis">
-          <!-- LEFT RACK: LOGIC INDICATORS (DIO-I), DATA SWITCHES & CLOCK PULSER -->
-          <div class="rack-side rack-left" id="rack-left">
-            <div class="rack-section">
-              <div class="rack-title">LOGIC INDICATORS (DIO-I)</div>
-              <div class="rack-leds-grid">
-                <div class="rack-led-cell">
-                  <div class="rack-led" id="led-R_L4" title="Logic Indicator L4"></div>
-                  <span class="sock-caption">L4</span>
-                  <div class="socket-anchor" data-socket-id="R_L4" title="Logic Indicator L4 Input"></div>
-                </div>
-                <div class="rack-led-cell">
-                  <div class="rack-led" id="led-R_L3" title="Logic Indicator L3"></div>
-                  <span class="sock-caption">L3</span>
-                  <div class="socket-anchor" data-socket-id="R_L3" title="Logic Indicator L3 Input"></div>
-                </div>
-                <div class="rack-led-cell">
-                  <div class="rack-led" id="led-R_L2" title="Logic Indicator L2"></div>
-                  <span class="sock-caption">L2</span>
-                  <div class="socket-anchor" data-socket-id="R_L2" title="Logic Indicator L2 Input"></div>
-                </div>
-                <div class="rack-led-cell">
-                  <div class="rack-led" id="led-R_L1" title="Logic Indicator L1"></div>
-                  <span class="sock-caption">L1</span>
-                  <div class="socket-anchor" data-socket-id="R_L1" title="Logic Indicator L1 Input"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="rack-section">
-              <div class="rack-title">DATA SWITCHES</div>
-              <div class="logic-legend">
-                <span class="led-mini on-red"></span> H (+5V)
-                <span class="led-mini on-green"></span> L (0V)
-              </div>
-              <div class="switches-grid" id="logic-switches-container"></div>
-            </div>
-
-            <div class="rack-section pulser-section">
-              <div class="rack-title">CLOCK / PULSER</div>
-              <div class="pulser-controls">
-                <button id="btn-pswb" class="pswb-btn" title="Hold / Click to emit a clean debounced clock pulse (or press Space)">
-                  <span class="pswb-cap"></span>
-                </button>
-                <div class="pulser-meta">
-                  <div class="pswb-label">PSWB</div>
-                  <div class="pulser-sub">Spacebar = Pulse</div>
-                  <div class="auto-clk-row">
-                    <label class="mini-toggle">
-                      <input type="checkbox" id="chk-auto-clk" />
-                      <span>Auto 1 Hz</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-              <div class="pulser-socket-row">
-                <div class="clk-indicator-led" id="clk-led" title="Clock Level Indicator"></div>
-                <span class="sock-caption">TTL CLK O/P</span>
-                <div class="socket-anchor" data-socket-id="R_CLK"></div>
-              </div>
-              <div class="pulser-socket-row">
-                <span class="sock-caption">+5V</span>
-                <div class="socket-anchor" data-socket-id="R_VCC" title="Rack +5V Supply"></div>
-                <span class="sock-caption">GND</span>
-                <div class="socket-anchor" data-socket-id="R_GND" title="Rack GND"></div>
-              </div>
-              <div class="pulser-socket-row">
-                <span class="sock-caption">+12V</span>
-                <div class="socket-anchor" data-socket-id="R_P12" title="Rack +12V Supply (for P26 pin 29)"></div>
-                <span class="sock-caption">-12V</span>
-                <div class="socket-anchor" data-socket-id="R_N12" title="Rack -12V Supply (for P26 pin 31)"></div>
-              </div>
-            </div>
+      <!-- TOP UTILITY BAR INSIDE CREAM CHASSIS -->
+      <div class="chassis-strip">
+        <div class="strip-box">
+          <div class="strip-label">POWER RAILS</div>
+          <div class="rail-pills">
+            <span class="rpill red">+5V DC</span>
+            <span class="rpill amber">+12V</span>
+            <span class="rpill blue">-12V</span>
+            <span class="rpill green">GND 0V</span>
           </div>
+        </div>
 
-          <!-- CENTER SWAPPABLE EXPERIMENT PANEL (P13 or P26) -->
-          <div class="panel-bezel">
-            <div class="panel-surface" id="panel-surface">
-              <!-- Populated dynamically with exact SVG schematic + interactive sockets/LEDs/knobs -->
-            </div>
+        <div class="strip-box">
+          <div class="strip-label">CLOCK GENERATOR</div>
+          <div class="clk-strip-controls">
+            <button id="btn-auto-clk" class="clk-mode-btn" type="button">Auto CLK: OFF</button>
+            <select id="clk-freq-select" class="clk-freq-select" title="Clock Frequency">
+              <option value="1" selected>1 Hz</option>
+              <option value="2">2 Hz</option>
+              <option value="4">4 Hz</option>
+            </select>
+            <span class="clk-led" id="clk-led" title="Live Clock State"></span>
+            <button id="btn-pulse-clk" class="pulse-btn" type="button" title="Emit single clock pulse (Spacebar)">Pulse CLK</button>
+            <span class="clk-out-wrap">
+              <span class="tiny-lbl">CLK</span>
+              <button type="button" class="jack green-ring" data-socket-id="R_CLK" title="Master TTL Clock Output"></button>
+            </span>
           </div>
+        </div>
 
-          <!-- RIGHT RACK: 7-SEG DISPLAY, DPM VOLTMETER, POWER & FUNCTION GEN -->
-          <div class="rack-side rack-right" id="rack-right">
-            <div class="rack-section bcd-section">
-              <div class="rack-title">BCD to 7 Seg. Converter</div>
-              <div class="sevenseg-bank">
-                <div class="sevenseg-unit">
-                  <div class="sevenseg-digit" id="seg-digit-4">0</div>
-                  <div class="sevenseg-label">Digit 4</div>
-                  <div class="sevenseg-sockets">
-                    <div class="s-row"><span>A4</span><div class="socket-anchor" data-socket-id="SEG_A4"></div></div>
-                    <div class="s-row"><span>B4</span><div class="socket-anchor" data-socket-id="SEG_B4"></div></div>
-                    <div class="s-row"><span>C4</span><div class="socket-anchor" data-socket-id="SEG_C4"></div></div>
-                    <div class="s-row"><span>D4</span><div class="socket-anchor" data-socket-id="SEG_D4"></div></div>
-                  </div>
-                </div>
-                <div class="sevenseg-unit">
-                  <div class="sevenseg-digit" id="seg-digit-3">0</div>
-                  <div class="sevenseg-label">Digit 3</div>
-                  <div class="sevenseg-sockets">
-                    <div class="s-row"><span>A3</span><div class="socket-anchor" data-socket-id="SEG_A3"></div></div>
-                    <div class="s-row"><span>B3</span><div class="socket-anchor" data-socket-id="SEG_B3"></div></div>
-                    <div class="s-row"><span>C3</span><div class="socket-anchor" data-socket-id="SEG_C3"></div></div>
-                    <div class="s-row"><span>D3</span><div class="socket-anchor" data-socket-id="SEG_D3"></div></div>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <div class="strip-box status-strip-box">
+          <div class="strip-label">WIRING STATUS <span class="cord-badge" id="wire-count-pill">0 cords</span></div>
+          <div class="status-msg" id="status-text">Click any jack socket to start a patch cord. Click any cord to unplug.</div>
+        </div>
 
-            <div class="rack-section dpm-section">
-              <div class="dpm-header">
-                <span class="rack-title">DPM VOLTMETER</span>
-                <div class="range-switch">
-                  <button class="range-btn active" data-range="200">200V</button>
-                  <button class="range-btn" data-range="2">2V</button>
-                </div>
-              </div>
-              <div class="dpm-screen" id="dpm-screen">+0.00</div>
-              <div class="dpm-bottom">
-                <button id="btn-power" class="power-btn on" title="Main Trainer Power ON/OFF">
-                  <span class="power-led"></span>
-                  <span>P. ON</span>
-                </button>
-                <div class="vm-socket-box">
-                  <span class="sock-caption">Vm(+)</span>
-                  <div class="socket-anchor" data-socket-id="DPM_VM"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="rack-section fgen-section">
-              <div class="rack-title">FUNC. GENERATOR</div>
-              <div class="fgen-row">
-                <div class="fgen-wave-btns">
-                  <button class="wave-btn active" data-wave="sine">Sine</button>
-                  <button class="wave-btn" data-wave="tri">Tri</button>
-                </div>
-                <div class="vm-socket-box">
-                  <span class="sock-caption">O/P</span>
-                  <div class="socket-anchor" data-socket-id="FGEN_OUT"></div>
-                </div>
-              </div>
-              <div class="fgen-sliders">
-                <label>Amp: <span id="fgen-amp-val">3.0V</span>
-                  <input type="range" id="fgen-amp" min="0.5" max="4.8" step="0.1" value="3.0" />
-                </label>
-              </div>
-              <canvas id="mini-cro" width="188" height="58" title="Live Mini-CRO monitoring DPM Vm(+)"></canvas>
-              <div class="cro-caption">Mini-CRO on Vm(+)</div>
-            </div>
+        <div class="strip-box">
+          <div class="strip-label">WIRE COLOR</div>
+          <div class="color-picker" id="wire-color-picker">
+            <button class="swatch active" data-color="auto" title="Auto Cycle Colors">A</button>
+            <button class="swatch" data-color="#e11d48" style="background:#e11d48" title="Red"></button>
+            <button class="swatch" data-color="#f97316" style="background:#f97316" title="Orange"></button>
+            <button class="swatch" data-color="#10b981" style="background:#10b981" title="Green"></button>
+            <button class="swatch" data-color="#2563eb" style="background:#2563eb" title="Blue"></button>
+            <button class="swatch" data-color="#eab308" style="background:#eab308" title="Yellow"></button>
+            <button class="swatch" data-color="#1e293b" style="background:#1e293b" title="Black"></button>
           </div>
-
-          <!-- SVG OVERLAY FOR PATCH CORDS -->
-          <svg class="wire-layer" id="wire-layer" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
       </div>
 
+      <!-- TOP BOARD: ANALOG & DIGITAL METERS + POWER SUPPLIES (Matches Real Kit!) -->
+      <section class="top-board">
+        <div class="board-header-line"><span>TOP BOARD &bull; POWER SUPPLIES, ANALOG &amp; DIGITAL METERS</span></div>
+        <div class="top-board-grid">
+          <!-- 1. DC Supplies -->
+          <div class="tb-card">
+            <div class="tb-title">DC SUPPLIES</div>
+            <div class="tb-jacks-row">
+              <div class="jack-col">
+                <button type="button" class="jack red-ring" data-socket-id="R_VCC" title="Fixed +5V DC Supply"></button>
+                <span>+5V</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack amber-ring" data-socket-id="R_P12" title="Fixed +12V DC Supply"></button>
+                <span>+12V</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack blue-ring" data-socket-id="R_N12" title="Fixed -12V DC Supply"></button>
+                <span>-12V</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack green-ring" data-socket-id="R_GND" title="Common Ground (0V)"></button>
+                <span>GND</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 15V AC Analog Voltmeter -->
+          <div class="tb-card">
+            <div class="analog-meter">
+              <svg viewBox="0 0 110 56" class="meter-svg">
+                <rect x="2" y="2" width="106" height="52" rx="4" fill="#fafafa" stroke="#94a3b8" stroke-width="1.5"/>
+                <path d="M 16 44 A 42 42 0 0 1 94 44" fill="none" stroke="#334155" stroke-width="1.5"/>
+                <g stroke="#64748b" stroke-width="1">
+                  <line x1="16" y1="44" x2="21" y2="41"/><line x1="30" y1="24" x2="34" y2="28"/>
+                  <line x1="55" y1="12" x2="55" y2="18"/><line x1="80" y1="24" x2="76" y2="28"/>
+                  <line x1="94" y1="44" x2="89" y2="41"/>
+                </g>
+                <g font-size="7" font-weight="700" fill="#475569" text-anchor="middle">
+                  <text x="16" y="51">0</text><text x="55" y="10">7.5</text><text x="94" y="51">15V</text>
+                </g>
+                <line id="needle-volt" x1="55" y1="48" x2="20" y2="39" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="55" cy="48" r="3" fill="#1e293b"/>
+              </svg>
+            </div>
+            <div class="tb-sub">15V Voltmeter</div>
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_VM_P" title="Analog Voltmeter (+)"></button>
+                <span>V(+)</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_VM_N" title="Analog Voltmeter COM"></button>
+                <span>COM</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 1A AC Ammeter -->
+          <div class="tb-card">
+            <div class="analog-meter">
+              <svg viewBox="0 0 110 56" class="meter-svg">
+                <rect x="2" y="2" width="106" height="52" rx="4" fill="#fafafa" stroke="#94a3b8" stroke-width="1.5"/>
+                <path d="M 16 44 A 42 42 0 0 1 94 44" fill="none" stroke="#334155" stroke-width="1.5"/>
+                <g font-size="7" font-weight="700" fill="#475569" text-anchor="middle">
+                  <text x="16" y="51">0</text><text x="55" y="10">0.5</text><text x="94" y="51">1A</text>
+                </g>
+                <line id="needle-amp" x1="55" y1="48" x2="20" y2="39" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="55" cy="48" r="3" fill="#1e293b"/>
+              </svg>
+            </div>
+            <div class="tb-sub">1A AC Ammeter</div>
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_AM_P" title="Ammeter Input"></button>
+                <span>1A~</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_AM_N" title="Ammeter COM"></button>
+                <span>COM</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. DPM 200mAdc / 20Vdc -->
+          <div class="tb-card tb-dpm-card">
+            <div class="tb-title">DPM 200mAdc / 20Vdc</div>
+            <div class="dpm-bezel">
+              <span class="dpm-val" id="tb-dpm-screen">+0.00</span>
+              <span class="dpm-unit">Vdc</span>
+            </div>
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_DPM_P" title="Top Board 20V DPM V(+)"></button>
+                <span>V(+)</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_DPM_N" title="Top Board 20V DPM V(-)"></button>
+                <span>V(-)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. DPM 200mAdc / 2mAdc -->
+          <div class="tb-card tb-dpm-card">
+            <div class="tb-title">DPM 200mAdc / 2mAdc</div>
+            <div class="dpm-bezel">
+              <span class="dpm-val" id="tb-ma-screen">0.0</span>
+              <span class="dpm-unit">mAdc</span>
+            </div>
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_MA_P" title="Current Meter mA(+)"></button>
+                <span>mA(+)</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_MA_N" title="Current Meter mA(-)"></button>
+                <span>mA(-)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. 1.5V - 15V Variable Supply -->
+          <div class="tb-card">
+            <div class="tb-title">1.5V–15V VARIABLE</div>
+            <input type="range" id="var-v-slider" class="var-slider" min="0" max="15" step="0.1" value="5.0" />
+            <div class="var-badge" id="var-v-badge">5.0 V</div>
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack red-ring" data-socket-id="TB_VVAR" title="Variable DC Supply Output (0-15V)"></button>
+                <span>Vvar</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack green-ring" data-socket-id="TB_VGND" title="Variable Supply GND"></button>
+                <span>GND</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MAIN 3-COLUMN TRAINER BODY: DIO-I | CENTER PANEL BAY | DTFFG-I -->
+      <div class="chassis-body">
+        <!-- LEFT: DIO-I INPUT / OUTPUT -->
+        <aside class="side-board dio-board">
+          <div class="board-header-line"><span>DIO-I &bull; INPUT / OUTPUT</span></div>
+
+          <div class="sub-module">
+            <div class="mod-title">LOGIC INDICATORS (L1–L10)</div>
+            <div class="dio-led-grid" id="dio-leds-container"></div>
+          </div>
+
+          <div class="sub-module">
+            <div class="mod-title">DATA SWITCHES (SW1–SW10)</div>
+            <div class="dio-sw-grid" id="dio-switches-container"></div>
+          </div>
+
+          <div class="sub-module">
+            <div class="mod-title">PULSER CIRCUIT (MANUAL CLOCK)</div>
+            <div class="pulser-pair">
+              <div class="pulser-unit">
+                <button type="button" id="btn-pswa" class="red-key-btn" title="Press for clean clock pulse on PSW A">PSW A</button>
+                <div class="pulser-jacks">
+                  <div class="jack-col">
+                    <button type="button" class="jack red-ring" data-socket-id="PSWA_P" title="PSW A Normal Pulse (0→1→0)"></button>
+                    <span>⊓</span>
+                  </div>
+                  <div class="jack-col">
+                    <button type="button" class="jack green-ring" data-socket-id="PSWA_N" title="PSW A Inverted Pulse (1→0→1)"></button>
+                    <span>⊔</span>
+                  </div>
+                </div>
+              </div>
+              <div class="pulser-unit">
+                <button type="button" id="btn-pswb" class="red-key-btn" title="Press (or Spacebar) for clean clock pulse on PSW B">PSW B</button>
+                <div class="pulser-jacks">
+                  <div class="jack-col">
+                    <button type="button" class="jack red-ring" data-socket-id="PSWB_P" title="PSW B Normal Pulse (0→1→0)"></button>
+                    <span>⊓</span>
+                  </div>
+                  <div class="jack-col">
+                    <button type="button" class="jack green-ring" data-socket-id="PSWB_N" title="PSW B Inverted Pulse (1→0→1)"></button>
+                    <span>⊔</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-module probe-module">
+            <div class="mod-title">LOGIC PROBE</div>
+            <div class="probe-row">
+              <div class="probe-lamps">
+                <span class="probe-lamp" id="probe-hi">HI</span>
+                <span class="probe-lamp" id="probe-lo">LO</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="PROBE_IN" title="Logic Probe Input — connect to any pin to check HIGH/LOW"></button>
+                <span>INPUT</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- CENTER: RECESSED SWAPPABLE PANEL BAY -->
+        <section class="center-bay">
+          <div class="panel-surface" id="panel-surface">
+            <!-- Dynamically rendered Panel P13 / P15 / P26 / DIT-I -->
+          </div>
+        </section>
+
+        <!-- RIGHT: DTFFG-I DISPLAY & METERS -->
+        <aside class="side-board dtffg-board">
+          <div class="board-header-line"><span>DTFFG-I &bull; DISPLAY &amp; METERS</span></div>
+
+          <!-- 4-Digit 7-Segment Display -->
+          <div class="sub-module">
+            <div class="mod-title">4-DIGIT 7-SEGMENT DISPLAY</div>
+            <div class="four-seg-bezel">
+              <div class="seg-digit" id="seg-digit-4">0</div>
+              <div class="seg-digit" id="seg-digit-3">0</div>
+              <div class="seg-digit" id="seg-digit-2">0</div>
+              <div class="seg-digit" id="seg-digit-1">0</div>
+            </div>
+            <div class="seg-bcd-grid">
+              <div class="bcd-row-lbl">D4..A4</div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_D4" title="Digit 4 MSB (D4)"></button><span>D4</span></div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_C4" title="Digit 4 (C4)"></button><span>C4</span></div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_B4" title="Digit 4 (B4)"></button><span>B4</span></div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_A4" title="Digit 4 LSB (A4)"></button><span>A4</span></div>
+            </div>
+            <div class="seg-bcd-grid">
+              <div class="bcd-row-lbl">D3..A3</div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_D3" title="Digit 3 MSB (D3)"></button><span>D3</span></div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_C3" title="Digit 3 (C3)"></button><span>C3</span></div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_B3" title="Digit 3 (B3)"></button><span>B3</span></div>
+              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_A3" title="Digit 3 LSB (A3)"></button><span>A3</span></div>
+            </div>
+          </div>
+
+          <!-- DPM Voltage Meter -->
+          <div class="sub-module">
+            <div class="mod-title-row">
+              <span class="mod-title">DPM VOLTMETER</span>
+              <div class="range-switch">
+                <button type="button" class="range-btn active" data-range="200">200V</button>
+                <button type="button" class="range-btn" data-range="2">2V</button>
+              </div>
+            </div>
+            <div class="dpm-bezel large">
+              <span class="dpm-val" id="dpm-screen">+0.00</span>
+              <span class="dpm-unit">Vdc</span>
+            </div>
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack red-ring" data-socket-id="DPM_VM" title="DPM Voltmeter Vm(+)"></button>
+                <span>Vm(+)</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack green-ring" data-socket-id="DPM_VNEG" title="DPM Voltmeter Vm(-) — defaults to GND if open"></button>
+                <span>Vm(-)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Function Generator + Mini CRO -->
+          <div class="sub-module">
+            <div class="mod-title-row">
+              <span class="mod-title">FUNCTION GEN &amp; CRO</span>
+              <div class="fgen-wave-btns">
+                <button type="button" class="wave-btn active" data-wave="sine">Sine</button>
+                <button type="button" class="wave-btn" data-wave="tri">Tri</button>
+              </div>
+            </div>
+            <div class="fgen-inline">
+              <label class="fgen-amp-lbl">Amp <span id="fgen-amp-val">3.0V</span>
+                <input type="range" id="fgen-amp" min="0.5" max="4.8" step="0.1" value="3.0" />
+              </label>
+              <div class="jack-col">
+                <button type="button" class="jack amber-ring" data-socket-id="FGEN_OUT" title="Function Generator Sine/Triang O/P"></button>
+                <span>O/P</span>
+              </div>
+            </div>
+            <canvas id="mini-cro" width="212" height="50" title="Live Mini-CRO monitoring DPM Vm(+)"></canvas>
+          </div>
+
+          <!-- Active Experiment Guide Card (Matches Reference!) -->
+          <div class="sub-module exp-mini-card">
+            <div class="mod-title-row">
+              <span class="mod-title">ACTIVE EXPERIMENT</span>
+              <span class="mini-progress" id="mini-progress">0/0</span>
+            </div>
+            <div class="mini-exp-title" id="mini-exp-title">Select an experiment</div>
+            <div class="mini-exp-desc" id="mini-exp-desc"></div>
+            <div class="mini-exp-actions">
+              <button type="button" id="btn-check-wiring" class="mini-btn primary">Check Wiring</button>
+              <button type="button" id="btn-open-manual-2" class="mini-btn">Checklist &amp; Table</button>
+            </div>
+            <button type="button" id="btn-exp-helper-inline" class="mini-btn helper" hidden></button>
+            <div class="mini-check-msg" id="mini-check-msg" hidden></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- LIVE WARNINGS BAR -->
       <div class="alerts-bar" id="alerts-bar" hidden></div>
-    </section>
 
-    <!-- RIGHT SIDEBAR: EXPERIMENT GUIDE, LIVE CHECKER & TRUTH TABLE -->
-    <aside class="guide-sidebar">
-      <div class="guide-header">
-        <label for="experiment-select" class="guide-label">Guided Lab Experiment</label>
-        <select id="experiment-select" class="experiment-select"></select>
-        <div class="guide-actions">
-          <button id="btn-check-wiring" class="primary-btn">Check My Wiring</button>
-          <button id="btn-auto-wire" class="secondary-btn" title="Automatically connect all wires for this experiment">Auto-Wire</button>
-        </div>
-      </div>
-
-      <div class="guide-body" id="guide-body">
-        <!-- Experiment instructions, interactive checklist, quick actions, and live truth table -->
-      </div>
-    </aside>
+      <!-- SVG OVERLAY FOR PATCH CORDS -->
+      <svg class="wire-layer" id="wire-layer" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
   </main>
+
+  <!-- LAB MANUAL MODAL (Interactive Checklist, Pin Hints & Live Truth Table) -->
+  <div class="modal-backdrop" id="manual-modal" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-exp-title">Lab Manual</h2>
+          <p id="modal-exp-sub" class="modal-sub"></p>
+        </div>
+        <button type="button" id="btn-close-modal" class="close-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="guide-body"></div>
+    </div>
+  </div>
 
   <script src="panels.js"></script>
   <script src="engine.js"></script>

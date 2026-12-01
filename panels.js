@@ -1256,16 +1256,34 @@ window.TRAINER_PANELS = (function () {
     }
 
     function buildDit1Svg() {
+      const cardThemes = {
+        "7400":     { bg: "#d9e7f4", border: "#93b5d6", title: "#1e3a5f" },
+        "7432":     { bg: "#e4e7f7", border: "#a5b0dc", title: "#2e2a63" },
+        "7476 (L)": { bg: "#d9eff2", border: "#8fc4cc", title: "#15434d" },
+        "7404":     { bg: "#d8ecd9", border: "#91c294", title: "#1b4d21" },
+        "7495":     { bg: "#f4edd6", border: "#d4c28a", title: "#5c4312" },
+        "7490":     { bg: "#e0eed9", border: "#9ec48e", title: "#234a1c" },
+        "7408":     { bg: "#d9e7f4", border: "#93b5d6", title: "#1e3a5f" },
+        "7486":     { bg: "#f1dce2", border: "#cfa0ad", title: "#631e33" },
+        "7476 (R)": { bg: "#d9eff2", border: "#8fc4cc", title: "#15434d" },
+      };
+
       let s = `<svg class="panel-svg" viewBox="0 0 720 540" xmlns="http://www.w3.org/2000/svg">`;
-      s += `<rect x="0" y="0" width="720" height="540" fill="#d8dce0"/>`;
-      // Subtle column dividers
-      s += `<g stroke="#b8c0c8" stroke-width="1" stroke-dasharray="4 3">
-        <line x1="241" y1="8" x2="241" y2="508"/>
-        <line x1="479" y1="8" x2="479" y2="508"/>
-      </g>`;
+      s += `<rect x="0" y="0" width="720" height="540" fill="#f1efe9"/>`;
+
+      // Color-coded IC cards (matches reference clarity + real physical 3x3 DIT-I layout!)
+      for (const ic of ics) {
+        const theme = cardThemes[ic.name] || { bg: "#e2e8f0", border: "#94a3b8", title: "#0f172a" };
+        const rows = ic.left.length;
+        const cardTop = ic.topY - 24;
+        const cardH = (rows - 1) * ic.pinStep + 38;
+        const cardX = ic.cx - 112;
+        const cardW = 224;
+        s += `<rect x="${cardX}" y="${cardTop}" width="${cardW}" height="${cardH}" rx="6" fill="${theme.bg}" stroke="${theme.border}" stroke-width="1.4"/>`;
+      }
 
       // Traces from each socket to its IC pin
-      s += `<g stroke="#1f2937" stroke-width="1.15" fill="none">`;
+      s += `<g stroke="#334155" stroke-width="1.2" fill="none">`;
       for (const sk of sockets) {
         s += `<line x1="${sk.x}" y1="${sk.y}" x2="${sk.icX}" y2="${sk.icY}"/>`;
       }
@@ -1273,14 +1291,17 @@ window.TRAINER_PANELS = (function () {
 
       // IC bodies + pin labels
       for (const ic of ics) {
+        const theme = cardThemes[ic.name] || { title: "#0f172a" };
         const rows = ic.left.length;
-        const boxTop = ic.topY - 12;
-        const boxH = (rows - 1) * ic.pinStep + 24;
+        const boxTop = ic.topY - 10;
+        const boxH = (rows - 1) * ic.pinStep + 20;
         const boxX = ic.cx - halfW;
-        s += `<rect x="${boxX}" y="${boxTop}" width="${halfW * 2}" height="${boxH}" rx="2" fill="#eceff2" stroke="#111827" stroke-width="1.4"/>`;
-        s += `<text x="${ic.cx}" y="${boxTop - 3}" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800" fill="#0f2f5c" text-anchor="middle">${ic.name} (${ic.sub})</text>`;
+        s += `<rect x="${boxX}" y="${boxTop}" width="${halfW * 2}" height="${boxH}" rx="3" fill="#ffffff" stroke="#334155" stroke-width="1.4"/>`;
+        // DIP notch at top center
+        s += `<path d="M ${ic.cx - 6} ${boxTop} A 6 6 0 0 0 ${ic.cx + 6} ${boxTop}" fill="#e2e8f0" stroke="#334155" stroke-width="1.1"/>`;
+        s += `<text x="${ic.cx}" y="${boxTop - 4}" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="800" fill="${theme.title}" text-anchor="middle">IC ${ic.name} (${ic.sub})</text>`;
 
-        s += `<g font-family="Inter, Arial, sans-serif" font-size="7.8" font-weight="800" fill="#111827">`;
+        s += `<g font-family="Inter, Arial, sans-serif" font-size="7.6" font-weight="800" fill="#1e293b">`;
         ic.left.forEach((p, idx) => {
           const y = ic.topY + idx * ic.pinStep + 3;
           s += `<text x="${boxX + 3}" y="${y}">${p.lbl}</text>`;
@@ -1292,8 +1313,8 @@ window.TRAINER_PANELS = (function () {
         s += `</g>`;
       }
 
-      // Socket numbers
-      s += `<g font-family="Inter, Arial, sans-serif" font-size="8.2" font-weight="800" fill="#111827" text-anchor="middle">`;
+      // Socket numbers (crisp pill/label next to every socket)
+      s += `<g font-family="Inter, Arial, sans-serif" font-size="8" font-weight="800" fill="#0f172a" text-anchor="middle">`;
       for (const sk of sockets) {
         s += `<text x="${sk.lx}" y="${sk.ly + 2}">${sk.num}</text>`;
       }
@@ -1301,10 +1322,10 @@ window.TRAINER_PANELS = (function () {
 
       // Footer title strip
       s += `
-        <rect x="0" y="514" width="720" height="26" fill="#cbd5e1"/>
-        <line x1="0" y1="514" x2="720" y2="514" stroke="#1f2937" stroke-width="1.2"/>
-        <text x="540" y="531" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#0f2f5c" text-anchor="middle" letter-spacing="0.5">DIGITAL IC TRAINER I (DIT I) — 9 TTL ICs</text>
-        <text x="190" y="531" font-family="Inter, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#334155" text-anchor="middle">Connect outputs to Left Rack Logic Indicators (L1–L4) or 7-Seg Display</text>
+        <rect x="0" y="514" width="720" height="26" fill="#e2e8f0"/>
+        <line x1="0" y1="514" x2="720" y2="514" stroke="#94a3b8" stroke-width="1.2"/>
+        <text x="530" y="531" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="800" fill="#0f3a5c" text-anchor="middle" letter-spacing="0.5">DIGITAL IC TRAINER I (DIT I) &bull; 9 TTL ICs</text>
+        <text x="180" y="531" font-family="Inter, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#475569" text-anchor="middle">Wire outputs to Left DIO-I Indicators (L1–L10) or Right 7-Seg</text>
       `;
       s += `</svg>`;
       return s;
