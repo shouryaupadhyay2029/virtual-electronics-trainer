@@ -32,11 +32,16 @@ window.TrainerEngine = (function () {
 
       // Top board controls
       varVoltage: 5.0,
+      tbPotOhms: 500,    // 1KΩ Potentiometer wiper-to-B resistance (50..1000 Ω)
+      tbDpmMode: "V",    // "V" (20Vdc) or "mA" (200mAdc)
+      tbMaRange: 200,    // 200 (200mAdc) or 2 (2mAdc)
 
       // Right rack (DTFFG-I) controls
       dpmRange: 200, // 2 or 200
       fgenWave: "sine", // "sine" or "tri"
       fgenAmp: 3.0,
+      fgenFreq: 2,
+      fgenTtlLevel: 0,
       fgenPhase: 0,
 
       // Panel P26 controls
@@ -93,7 +98,9 @@ window.TrainerEngine = (function () {
       },
       probeState: "float", // "hi" | "lo" | "float"
       tbDpmText: "+0.00",
+      tbMaText: "+0.0",
       tbAnalogVolt: 0,
+      tbAnalogAmp: 0,
 
       // Panel P15 status snapshot for live truth tables
       p15Status: {
@@ -106,7 +113,7 @@ window.TrainerEngine = (function () {
       socketVoltages: {},
       socketLogic: {},
       leds: {},
-      segDigits: { d4: "0", d3: "0" },
+      segDigits: { d4: "0", d3: "0", d2: "0", d1: "0" },
       dpmValue: 0,
       dpmText: "+0.00",
       dpmWave: null, // { type, amp, dc } if AC waveform present at Vm(+)
@@ -160,8 +167,8 @@ window.TrainerEngine = (function () {
       const dsu = makeDSU();
       // Always merge internal fixed rails of the active panel
       if (panelId === "P13") {
-        // HIGH (+5V) tags tied together + external +5V + rack +5V
-        ["P13_6", "P13_15", "P13_20", "P13_26", "P13_3", "R_VCC"].forEach((s) =>
+        // HIGH (+5V) tags tied together + external +5V + 7495 Vcc(5) + rack +5V
+        ["P13_6", "P13_15", "P13_20", "P13_26", "P13_3", "P13_5", "R_VCC"].forEach((s) =>
           dsu.union("RAIL_VCC", s)
         );
         // LOW (GND) tags tied together + external GND + clock GND + rack GND
@@ -233,6 +240,93 @@ window.TrainerEngine = (function () {
         }
       }
 
+      // ---- REAL RESISTIVE & SERIES-AMMETER NODAL SOLVER (Ohm's Law + Kirchhoff!) ----
+      // Handles Top Board 1KΩ Pot (TB_POT_A - TB_POT_W - TB_POT_B) + 3 Series Ammeters:
+      //   1) 1A Analog Ammeter (TB_AM_P <-> TB_AM_N, Rshunt = 0.5 Ω)
+      //   2) Milliammeter DPM (TB_MA_P <-> TB_MA_N, Rshunt = 1.0 Ω)
+      //   3) Top DPM in mA mode (TB_DPM_P <-> TB_DPM_N, Rshunt = 1.0 Ω when tbDpmMode === "mA")
+      const rLower = Math.max(10, Math.min(990, state.tbPotOhms)); // Wiper <-> B
+      const rUpper = Math.max(10, 1000 - rLower);                  // A <-> Wiper
+      const branches = [
+        { id: "POT_UP", a: dsu.find("TB_POT_A"), b: dsu.find("TB_POT_W"), r: rUpper },
+        { id: "POT_DN", a: dsu.find("TB_POT_W"), b: dsu.find("TB_POT_B"), r: rLower },
+        { id: "AM_1A",  a: dsu.find("TB_AM_P"),  b: dsu.find("TB_AM_N"),  r: 0.5 },
+        { id: "DPM_MA", a: dsu.find("TB_MA_P"),  b: dsu.find("TB_MA_N"),  r: 1.0 },
+      ];
+      if (state.tbDpmMode === "mA") {
+        branches.push({ id: "TB_DPM_MA", a: dsu.find("TB_DPM_P"), b: dsu.find("TB_DPM_N"), r: 1.0 });
+      }
+
+      // Collect all net roots touched by resistive/ammeter branches
+      const passiveRoots = new Set();
+      for (const br of branches) {
+        if (br.a !== br.b) {
+          if (!netMap.has(br.a)) passiveRoots.add(br.a);
+          if (!netMap.has(br.b)) passiveRoots.add(br.b);
+        }
+      }
+
+      // Build adjacency list & Gauss-Seidel nodal voltage solver (60 iterations converges accurately)
+      const solvedV = new Map();
+      for (const [root, entry] of netMap.entries()) solvedV.set(root, entry.v);
+      for (const root of passiveRoots) solvedV.set(root, 0);
+
+      if (passiveRoots.size > 0) {
+        const adj = new Map();
+        for (const root of passiveRoots) adj.set(root, []);
+        for (const br of branches) {
+          if (br.a === br.b) continue;
+          const g = 1 / br.r;
+          if (adj.has(br.a)) adj.get(br.a).push({ other: br.b, g });
+          if (adj.has(br.b)) adj.get(br.b).push({ other: br.a, g });
+        }
+
+        // Propagate reachability from driven nets so truly floating passive clusters stay undriven
+        const reachable = new Set(netMap.keys());
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const br of branches) {
+            if (reachable.has(br.a) && !reachable.has(br.b)) { reachable.add(br.b); changed = true; }
+            if (reachable.has(br.b) && !reachable.has(br.a)) { reachable.add(br.a); changed = true; }
+          }
+        }
+
+        for (let iter = 0; iter < 80; iter++) {
+          for (const root of passiveRoots) {
+            if (!reachable.has(root)) continue;
+            const edges = adj.get(root);
+            let num = 0;
+            let den = 0;
+            for (const e of edges) {
+              if (!reachable.has(e.other)) continue;
+              num += e.g * (solvedV.get(e.other) ?? 0);
+              den += e.g;
+            }
+            if (den > 0) solvedV.set(root, num / den);
+          }
+        }
+
+        // Register solved reachable passive nodes into netMap (without flagging contention)
+        for (const root of passiveRoots) {
+          if (reachable.has(root)) {
+            netMap.set(root, { v: solvedV.get(root), drivers: [{ label: "Passive/Meter Node" }], wave: null });
+          }
+        }
+      }
+
+      // Compute exact current through each ammeter branch (in Amperes)
+      const branchCurrents = {};
+      for (const br of branches) {
+        if (br.a === br.b || !netMap.has(br.a) || !netMap.has(br.b)) {
+          branchCurrents[br.id] = 0;
+        } else {
+          const va = netMap.get(br.a).v;
+          const vb = netMap.get(br.b).v;
+          branchCurrents[br.id] = (va - vb) / br.r;
+        }
+      }
+
       function getVoltage(node, defaultV) {
         const root = dsu.find(node);
         const entry = netMap.get(root);
@@ -256,7 +350,11 @@ window.TrainerEngine = (function () {
         return entry ? entry.wave : null;
       }
 
-      return { getVoltage, isDriven, getLogic, getWave, shortWarnings };
+      function getCurrent(branchId) {
+        return branchCurrents[branchId] || 0;
+      }
+
+      return { getVoltage, isDriven, getLogic, getWave, getCurrent, shortWarnings };
     }
 
     function getBaseRackDrivers() {
@@ -271,6 +369,7 @@ window.TrainerEngine = (function () {
         { node: "PSWA_N", v: state.pswA ? 0.0 : 5.0, label: "PSW A (⊔)" },
         { node: "PSWB_P", v: (state.pswB || state.clkLevel) ? 5.0 : 0.0, label: "PSW B (⊓)" },
         { node: "PSWB_N", v: (state.pswB || state.clkLevel) ? 0.0 : 5.0, label: "PSW B (⊔)" },
+        { node: "FGEN_TTL", v: state.fgenTtlLevel ? 5.0 : 0.0, label: "Func Gen TTL O/P" },
         {
           node: "FGEN_OUT",
           v: 0.0,
@@ -507,41 +606,45 @@ window.TrainerEngine = (function () {
       const extraLink = muxEnabled ? [MUX_CHANNELS[selectedChannel], "P26_32"] : null;
       const fullDsu = buildBaseDSU("P26", extraLink);
 
-      // Compute DACs first (Weighted Binary & R-2R)
-      const wbB3 = preNets.getLogic("P26_5", 0);
-      const wbB2 = preNets.getLogic("P26_6", 0);
-      const wbB1 = preNets.getLogic("P26_7", 0);
-      const wbB0 = preNets.getLogic("P26_8", 0);
-      const weightedOut = (5.0 * (wbB3 * 8 + wbB2 * 4 + wbB1 * 2 + wbB0)) / 16.0;
-
+      // 2-pass relaxation so IC 4051 -> Weighted Binary DAC -> Flash ADC -> DPM works seamlessly
       const r2rVal =
         state.r2r.B1 * 8 + state.r2r.B2 * 4 + state.r2r.B3 * 2 + state.r2r.B4;
       const r2rOut = (5.0 * r2rVal) / 16.0;
 
-      const fullDrivers = getBaseRackDrivers();
-      fullDrivers.push({ node: "P26_29", v: 12.0, label: "+12V" });
-      fullDrivers.push({ node: "P26_31", v: -12.0, label: "-12V" });
-      fullDrivers.push({ node: "P26_1", v: state.pots.P1, label: "P1 Knob" });
-      fullDrivers.push({ node: "P26_2", v: state.pots.P2, label: "P2 Knob" });
-      fullDrivers.push({ node: "P26_3", v: state.pots.P3, label: "P3 Knob" });
-      fullDrivers.push({ node: "P26_4", v: state.pots.P4, label: "P4 Knob" });
-      fullDrivers.push({ node: "P26_21", v: weightedOut, label: "Weighted DAC O/P" });
-      fullDrivers.push({ node: "P26_38", v: r2rOut, label: "R-2R DAC O/P" });
+      let weightedOut = 0;
+      let a0 = 0, a1 = 0, a2 = 0;
+      let nets = null;
 
-      // Solve once to get ADC input voltage at P26_33
-      let nets = resolveNets(fullDsu, fullDrivers);
-      const adcIn = nets.getVoltage("P26_33", 0);
-      const adcClamped = Math.max(0, Math.min(4.999, adcIn));
-      const adcCode = Math.floor((adcClamped / 5.0) * 8); // 0..7
-      const a0 = (adcCode >> 0) & 1;
-      const a1 = (adcCode >> 1) & 1;
-      const a2 = (adcCode >> 2) & 1;
+      for (let pass = 0; pass < 3; pass++) {
+        const fullDrivers = getBaseRackDrivers();
+        fullDrivers.push({ node: "P26_29", v: 12.0, label: "+12V" });
+        fullDrivers.push({ node: "P26_31", v: -12.0, label: "-12V" });
+        fullDrivers.push({ node: "P26_1", v: state.pots.P1, label: "P1 Knob" });
+        fullDrivers.push({ node: "P26_2", v: state.pots.P2, label: "P2 Knob" });
+        fullDrivers.push({ node: "P26_3", v: state.pots.P3, label: "P3 Knob" });
+        fullDrivers.push({ node: "P26_4", v: state.pots.P4, label: "P4 Knob" });
+        fullDrivers.push({ node: "P26_21", v: weightedOut, label: "Weighted DAC O/P" });
+        fullDrivers.push({ node: "P26_38", v: r2rOut, label: "R-2R DAC O/P" });
+        fullDrivers.push({ node: "P26_35", v: a0 ? 5 : 0, label: "ADC A0 (LSB)" });
+        fullDrivers.push({ node: "P26_36", v: a1 ? 5 : 0, label: "ADC A1" });
+        fullDrivers.push({ node: "P26_37", v: a2 ? 5 : 0, label: "ADC A2 (MSB)" });
 
-      fullDrivers.push({ node: "P26_35", v: a0 ? 5 : 0, label: "ADC A0 (LSB)" });
-      fullDrivers.push({ node: "P26_36", v: a1 ? 5 : 0, label: "ADC A1" });
-      fullDrivers.push({ node: "P26_37", v: a2 ? 5 : 0, label: "ADC A2 (MSB)" });
+        nets = resolveNets(fullDsu, fullDrivers);
 
-      nets = resolveNets(fullDsu, fullDrivers);
+        const wbB3 = nets.getLogic("P26_5", 0);
+        const wbB2 = nets.getLogic("P26_6", 0);
+        const wbB1 = nets.getLogic("P26_7", 0);
+        const wbB0 = nets.getLogic("P26_8", 0);
+        weightedOut = (5.0 * (wbB3 * 8 + wbB2 * 4 + wbB1 * 2 + wbB0)) / 16.0;
+
+        const adcIn = nets.getVoltage("P26_33", 0);
+        const adcClamped = Math.max(0, Math.min(4.999, adcIn));
+        const adcCode = Math.floor((adcClamped / 5.0) * 8);
+        a0 = (adcCode >> 0) & 1;
+        a1 = (adcCode >> 1) & 1;
+        a2 = (adcCode >> 2) & 1;
+      }
+
       nets.shortWarnings.forEach((w) => warningsSet.add(w));
 
       // Helpful reminder if user wired IC 4051 channels/output but forgot INH -> GND
@@ -570,21 +673,20 @@ window.TrainerEngine = (function () {
     }
 
     function updateRackInstruments(nets, warningsSet) {
-      // BCD to 7-Segment Converter (Digits 4 and 3)
-      const val4 =
-        nets.getLogic("SEG_D4", 0) * 8 +
-        nets.getLogic("SEG_C4", 0) * 4 +
-        nets.getLogic("SEG_B4", 0) * 2 +
-        nets.getLogic("SEG_A4", 0);
-      const val3 =
-        nets.getLogic("SEG_D3", 0) * 8 +
-        nets.getLogic("SEG_C3", 0) * 4 +
-        nets.getLogic("SEG_B3", 0) * 2 +
-        nets.getLogic("SEG_A3", 0);
-
+      // ALL 4 DIGITS of BCD to 7-Segment Converter (Digits 4, 3, 2, 1)
+      function readBcdDigit(n) {
+        const val =
+          nets.getLogic(`SEG_D${n}`, 0) * 8 +
+          nets.getLogic(`SEG_C${n}`, 0) * 4 +
+          nets.getLogic(`SEG_B${n}`, 0) * 2 +
+          nets.getLogic(`SEG_A${n}`, 0);
+        return val <= 9 ? String(val) : "-";
+      }
       state.segDigits = {
-        d4: val4 <= 9 ? String(val4) : "-",
-        d3: val3 <= 9 ? String(val3) : "-",
+        d4: readBcdDigit(4),
+        d3: readBcdDigit(3),
+        d2: readBcdDigit(2),
+        d1: readBcdDigit(1),
       };
 
       // Right-Rack DPM Voltmeter on DPM_VM - DPM_VNEG (DPM_VNEG defaults to 0V GND)
@@ -606,19 +708,50 @@ window.TrainerEngine = (function () {
             : `${sign}${abs.toFixed(2)}`;
       }
 
-      // Top-Board 20V DPM (TB_DPM_P - TB_DPM_N)
-      const tbDpmDriven = nets.isDriven("TB_DPM_P");
-      const tbDpmV = tbDpmDriven
-        ? nets.getVoltage("TB_DPM_P", 0) - (nets.isDriven("TB_DPM_N") ? nets.getVoltage("TB_DPM_N", 0) : 0)
-        : 0;
-      state.tbDpmText = `${tbDpmV < -0.005 ? "-" : "+"}${Math.abs(tbDpmV).toFixed(2)}`;
+      // Top-Board DPM 20V / 200mA (Real Mode Switch!)
+      if (state.tbDpmMode === "V") {
+        const tbDpmDriven = nets.isDriven("TB_DPM_P");
+        const tbDpmV = tbDpmDriven
+          ? nets.getVoltage("TB_DPM_P", 0) - (nets.isDriven("TB_DPM_N") ? nets.getVoltage("TB_DPM_N", 0) : 0)
+          : 0;
+        state.tbDpmText = Math.abs(tbDpmV) >= 20
+          ? (tbDpmV < 0 ? "-1.   " : " 1.   ")
+          : `${tbDpmV < -0.005 ? "-" : "+"}${Math.abs(tbDpmV).toFixed(2)}`;
+      } else {
+        const iMa = nets.getCurrent("TB_DPM_MA") * 1000;
+        state.tbDpmText = Math.abs(iMa) >= 200
+          ? (iMa < 0 ? "-1.   " : " 1.   ")
+          : `${iMa < -0.05 ? "-" : "+"}${Math.abs(iMa).toFixed(1)}`;
+      }
 
-      // Top-Board Analog 15V Voltmeter (TB_VM_P - TB_VM_N)
+      // Top-Board Milliammeter DPM (200mAdc / 2mAdc — Real Series Current!)
+      const maVal = nets.getCurrent("DPM_MA") * 1000;
+      if (state.tbMaRange === 2) {
+        state.tbMaText = Math.abs(maVal) >= 2.0
+          ? (maVal < 0 ? "-1.   " : " 1.   ")
+          : `${maVal < -0.0005 ? "-" : "+"}${Math.abs(maVal).toFixed(3)}`;
+      } else {
+        state.tbMaText = Math.abs(maVal) >= 200.0
+          ? (maVal < 0 ? "-1.   " : " 1.   ")
+          : `${maVal < -0.05 ? "-" : "+"}${Math.abs(maVal).toFixed(1)}`;
+      }
+
+      // Top-Board Analog 15V Voltmeter (DC or AC RMS!)
       const tbVmDriven = nets.isDriven("TB_VM_P");
-      const tbVmV = tbVmDriven
-        ? Math.abs(nets.getVoltage("TB_VM_P", 0) - (nets.isDriven("TB_VM_N") ? nets.getVoltage("TB_VM_N", 0) : 0))
-        : 0;
+      const tbVmWave = nets.getWave("TB_VM_P");
+      let tbVmV = 0;
+      if (tbVmWave && tbVmWave.amp > 0) {
+        tbVmV = tbVmWave.type === "tri" ? tbVmWave.amp / Math.sqrt(3) : tbVmWave.amp / Math.SQRT2;
+      } else if (tbVmDriven) {
+        tbVmV = Math.abs(
+          nets.getVoltage("TB_VM_P", 0) - (nets.isDriven("TB_VM_N") ? nets.getVoltage("TB_VM_N", 0) : 0)
+        );
+      }
       state.tbAnalogVolt = Math.min(15, tbVmV);
+
+      // Top-Board Analog 1A Series Ammeter
+      const ampVal = Math.abs(nets.getCurrent("AM_1A"));
+      state.tbAnalogAmp = Math.min(1.0, ampVal);
 
       // Rack Logic Indicators (DIO-I L1..L10 — available on all panels!)
       state.rackLeds = {};
@@ -635,13 +768,24 @@ window.TrainerEngine = (function () {
         state.probeState = pv >= 2.2 ? "hi" : "lo";
       }
 
-      // Record logic & voltage per socket for hover tooltips / UI highlights
+      // Record live voltage & logic for EVERY jack (Center Panel + All Chassis Jacks!)
       state.socketLogic = {};
       state.socketVoltages = {};
+      const allIds = [
+        "R_VCC", "R_GND", "R_P12", "R_N12", "R_CLK",
+        "TB_VVAR", "TB_VGND", "TB_POT_A", "TB_POT_W", "TB_POT_B",
+        "TB_VM_P", "TB_VM_N", "TB_AM_P", "TB_AM_N", "TB_DPM_P", "TB_DPM_N", "TB_MA_P", "TB_MA_N",
+        "PSWA_P", "PSWA_N", "PSWB_P", "PSWB_N", "PROBE_IN",
+        "DPM_VM", "DPM_VNEG", "FGEN_OUT", "FGEN_TTL",
+      ];
+      for (let i = 1; i <= 10; i++) allIds.push(`SW${i}`, `R_L${i}`);
+      for (let d = 1; d <= 4; d++) allIds.push(`SEG_A${d}`, `SEG_B${d}`, `SEG_C${d}`, `SEG_D${d}`);
       const panel = window.TRAINER_PANELS[state.activePanel];
-      for (const sk of panel.sockets) {
-        state.socketVoltages[sk.id] = nets.isDriven(sk.id) ? nets.getVoltage(sk.id, 0) : null;
-        state.socketLogic[sk.id] = nets.isDriven(sk.id) ? nets.getLogic(sk.id, 0) : null;
+      for (const sk of panel.sockets) allIds.push(sk.id);
+
+      for (const id of allIds) {
+        state.socketVoltages[id] = nets.isDriven(id) ? nets.getVoltage(id, 0) : null;
+        state.socketLogic[id] = nets.isDriven(id) ? nets.getLogic(id, 0) : null;
       }
 
       state.warnings = Array.from(warningsSet);
@@ -986,11 +1130,19 @@ window.TrainerEngine = (function () {
     function solve() {
       if (!state.powerOn) {
         state.leds = {};
-        state.rackLeds = { R_L1: false, R_L2: false, R_L3: false, R_L4: false };
-        state.segDigits = { d4: "", d3: "" };
+        state.rackLeds = {
+          R_L1: false, R_L2: false, R_L3: false, R_L4: false, R_L5: false,
+          R_L6: false, R_L7: false, R_L8: false, R_L9: false, R_L10: false,
+        };
+        state.segDigits = { d4: "", d3: "", d2: "", d1: "" };
         state.dpmText = "";
+        state.tbDpmText = "";
+        state.tbMaText = "";
+        state.tbAnalogVolt = 0;
+        state.tbAnalogAmp = 0;
         state.dpmWave = null;
-        state.warnings = ["Main Trainer Power (P. ON) is OFF. Click P. ON on the right panel to power the kit."];
+        state.probeState = "float";
+        state.warnings = ["Main Trainer Power (PWR) is OFF. Click PWR in the top-right bar to power the kit."];
         return;
       }
       if (state.activePanel === "P13") {

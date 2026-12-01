@@ -393,9 +393,67 @@ body {
 
 .top-board-grid {
   display: grid;
-  grid-template-columns: 185px 150px 150px 1fr 1fr 195px;
+  grid-template-columns: 215px 150px 150px 1fr 1fr 185px;
   gap: 10px;
   align-items: stretch;
+}
+
+.tb-title-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.tb-mode-btn,
+.ma-range-btn {
+  border: 1px solid #94a3b8;
+  background: #e2e8f0;
+  color: #1e293b;
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.tb-mode-btn.active,
+.ma-range-btn.active {
+  background: #1e293b;
+  color: #fff;
+  border-color: #0f172a;
+}
+
+.pot-slider {
+  accent-color: #0284c7;
+  margin: 0;
+}
+
+.jack.mini-jack {
+  width: 18px;
+  height: 18px;
+}
+.jack.mini-jack::after {
+  width: 8px;
+  height: 8px;
+}
+
+.fgen-sliders-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fgen-jacks-col {
+  display: flex;
+  gap: 8px;
+}
+
+/* Hover net highlighting */
+.wire-group.net-dim { opacity: 0.25; }
+.wire-group.net-glow .wire-path {
+  stroke-width: 5.5;
+  filter: drop-shadow(0 0 6px #38bdf8);
 }
 
 .tb-card {

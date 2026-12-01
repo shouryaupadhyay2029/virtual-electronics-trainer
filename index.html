@@ -93,9 +93,9 @@
         </div>
       </div>
 
-      <!-- TOP BOARD: ANALOG & DIGITAL METERS + POWER SUPPLIES (Matches Real Kit!) -->
+      <!-- TOP BOARD: ANALOG & DIGITAL METERS + POWER SUPPLIES (100% Operational!) -->
       <section class="top-board">
-        <div class="board-header-line"><span>TOP BOARD &bull; POWER SUPPLIES, ANALOG &amp; DIGITAL METERS</span></div>
+        <div class="board-header-line"><span>TOP BOARD &bull; POWER SUPPLIES, 1K POT, ANALOG &amp; DIGITAL METERS</span></div>
         <div class="top-board-grid">
           <!-- 1. DC Supplies -->
           <div class="tb-card">
@@ -118,9 +118,25 @@
                 <span>GND</span>
               </div>
             </div>
+            <div class="tb-sub">1KΩ Load Pot (<span id="tb-pot-val">500Ω</span>)</div>
+            <input type="range" id="tb-pot-slider" class="var-slider pot-slider" min="50" max="1000" step="10" value="500" title="Adjust onboard 1KΩ Potentiometer (50Ω – 1000Ω)" />
+            <div class="tb-jacks-row compact">
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_POT_A" title="1KΩ Pot Terminal A (Top)"></button>
+                <span>P-A</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack amber-ring" data-socket-id="TB_POT_W" title="1KΩ Pot Wiper (Variable Resistance to B)"></button>
+                <span>Wiper</span>
+              </div>
+              <div class="jack-col">
+                <button type="button" class="jack" data-socket-id="TB_POT_B" title="1KΩ Pot Terminal B (Bottom)"></button>
+                <span>P-B</span>
+              </div>
+            </div>
           </div>
 
-          <!-- 2. 15V AC Analog Voltmeter -->
+          <!-- 2. 15V Analog Voltmeter (DC & AC RMS) -->
           <div class="tb-card">
             <div class="analog-meter">
               <svg viewBox="0 0 110 56" class="meter-svg">
@@ -138,25 +154,30 @@
                 <circle cx="55" cy="48" r="3" fill="#1e293b"/>
               </svg>
             </div>
-            <div class="tb-sub">15V Voltmeter</div>
+            <div class="tb-sub">15V Voltmeter (<span id="analog-v-val">0.0V</span>)</div>
             <div class="tb-jacks-row compact">
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_VM_P" title="Analog Voltmeter (+)"></button>
+                <button type="button" class="jack" data-socket-id="TB_VM_P" title="Analog Voltmeter (+) — reads DC or AC RMS"></button>
                 <span>V(+)</span>
               </div>
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_VM_N" title="Analog Voltmeter COM"></button>
+                <button type="button" class="jack" data-socket-id="TB_VM_N" title="Analog Voltmeter COM (defaults to GND)"></button>
                 <span>COM</span>
               </div>
             </div>
           </div>
 
-          <!-- 3. 1A AC Ammeter -->
+          <!-- 3. 1A Series Ammeter -->
           <div class="tb-card">
             <div class="analog-meter">
               <svg viewBox="0 0 110 56" class="meter-svg">
                 <rect x="2" y="2" width="106" height="52" rx="4" fill="#fafafa" stroke="#94a3b8" stroke-width="1.5"/>
                 <path d="M 16 44 A 42 42 0 0 1 94 44" fill="none" stroke="#334155" stroke-width="1.5"/>
+                <g stroke="#64748b" stroke-width="1">
+                  <line x1="16" y1="44" x2="21" y2="41"/><line x1="30" y1="24" x2="34" y2="28"/>
+                  <line x1="55" y1="12" x2="55" y2="18"/><line x1="80" y1="24" x2="76" y2="28"/>
+                  <line x1="94" y1="44" x2="89" y2="41"/>
+                </g>
                 <g font-size="7" font-weight="700" fill="#475569" text-anchor="middle">
                   <text x="16" y="51">0</text><text x="55" y="10">0.5</text><text x="94" y="51">1A</text>
                 </g>
@@ -164,52 +185,64 @@
                 <circle cx="55" cy="48" r="3" fill="#1e293b"/>
               </svg>
             </div>
-            <div class="tb-sub">1A AC Ammeter</div>
+            <div class="tb-sub">1A Ammeter (<span id="analog-a-val">0.00A</span>)</div>
             <div class="tb-jacks-row compact">
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_AM_P" title="Ammeter Input"></button>
-                <span>1A~</span>
+                <button type="button" class="jack" data-socket-id="TB_AM_P" title="Series 1A Ammeter (+) — wire in series with load"></button>
+                <span>A(+)</span>
               </div>
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_AM_N" title="Ammeter COM"></button>
+                <button type="button" class="jack" data-socket-id="TB_AM_N" title="Series 1A Ammeter COM"></button>
                 <span>COM</span>
               </div>
             </div>
           </div>
 
-          <!-- 4. DPM 200mAdc / 20Vdc -->
+          <!-- 4. DPM 200mAdc / 20Vdc (Real Mode Switch!) -->
           <div class="tb-card tb-dpm-card">
-            <div class="tb-title">DPM 200mAdc / 20Vdc</div>
+            <div class="tb-title-row">
+              <span class="tb-title">DPM 20V / 200mA</span>
+              <div class="range-switch">
+                <button type="button" class="tb-mode-btn active" data-tbmode="V">20V</button>
+                <button type="button" class="tb-mode-btn" data-tbmode="mA">mA</button>
+              </div>
+            </div>
             <div class="dpm-bezel">
               <span class="dpm-val" id="tb-dpm-screen">+0.00</span>
-              <span class="dpm-unit">Vdc</span>
+              <span class="dpm-unit" id="tb-dpm-unit">Vdc</span>
             </div>
             <div class="tb-jacks-row compact">
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_DPM_P" title="Top Board 20V DPM V(+)"></button>
-                <span>V(+)</span>
+                <button type="button" class="jack" data-socket-id="TB_DPM_P" title="Top Board DPM (+) — Voltmeter (20V) or Series Ammeter (200mA)"></button>
+                <span>(+)</span>
               </div>
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_DPM_N" title="Top Board 20V DPM V(-)"></button>
-                <span>V(-)</span>
+                <button type="button" class="jack" data-socket-id="TB_DPM_N" title="Top Board DPM (-)"></button>
+                <span>(-)</span>
               </div>
             </div>
           </div>
 
-          <!-- 5. DPM 200mAdc / 2mAdc -->
+          <!-- 5. DPM 200mAdc / 2mAdc (Real Series Milliammeter + Range Switch!) -->
           <div class="tb-card tb-dpm-card">
-            <div class="tb-title">DPM 200mAdc / 2mAdc</div>
+            <div class="tb-title-row">
+              <span class="tb-title">DPM MILLIAMMETER</span>
+              <div class="range-switch">
+                <button type="button" class="ma-range-btn active" data-marange="200">200mA</button>
+                <button type="button" class="ma-range-btn" data-marange="2">2mA</button>
+              </div>
+            </div>
             <div class="dpm-bezel">
-              <span class="dpm-val" id="tb-ma-screen">0.0</span>
+              <span class="dpm-val" id="tb-ma-screen">+0.0</span>
               <span class="dpm-unit">mAdc</span>
             </div>
             <div class="tb-jacks-row compact">
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_MA_P" title="Current Meter mA(+)"></button>
+                <button type="button" class="jack" data-socket-id="TB_MA_P" title="Series Milliammeter mA(+) — wire between source and load (e.g. 1K pot)"></button>
                 <span>mA(+)</span>
               </div>
               <div class="jack-col">
-                <button type="button" class="jack" data-socket-id="TB_MA_N" title="Current Meter mA(-)"></button>
+                <button type="button" class="jack" data-socket-id="TB_MA_N" title="Series Milliammeter mA(-)"></button>
                 <span>mA(-)</span>
               </div>
             </div>
@@ -308,9 +341,9 @@
         <aside class="side-board dtffg-board">
           <div class="board-header-line"><span>DTFFG-I &bull; DISPLAY &amp; METERS</span></div>
 
-          <!-- 4-Digit 7-Segment Display -->
+          <!-- 4-Digit 7-Segment Display (ALL 4 DIGITS OPERATIONAL!) -->
           <div class="sub-module">
-            <div class="mod-title">4-DIGIT 7-SEGMENT DISPLAY</div>
+            <div class="mod-title">4-DIGIT 7-SEGMENT DISPLAY (BCD)</div>
             <div class="four-seg-bezel">
               <div class="seg-digit" id="seg-digit-4">0</div>
               <div class="seg-digit" id="seg-digit-3">0</div>
@@ -319,17 +352,31 @@
             </div>
             <div class="seg-bcd-grid">
               <div class="bcd-row-lbl">D4..A4</div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_D4" title="Digit 4 MSB (D4)"></button><span>D4</span></div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_C4" title="Digit 4 (C4)"></button><span>C4</span></div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_B4" title="Digit 4 (B4)"></button><span>B4</span></div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_A4" title="Digit 4 LSB (A4)"></button><span>A4</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_D4" title="Digit 4 MSB (D4)"></button><span>D4</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_C4" title="Digit 4 (C4)"></button><span>C4</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_B4" title="Digit 4 (B4)"></button><span>B4</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_A4" title="Digit 4 LSB (A4)"></button><span>A4</span></div>
             </div>
             <div class="seg-bcd-grid">
               <div class="bcd-row-lbl">D3..A3</div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_D3" title="Digit 3 MSB (D3)"></button><span>D3</span></div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_C3" title="Digit 3 (C3)"></button><span>C3</span></div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_B3" title="Digit 3 (B3)"></button><span>B3</span></div>
-              <div class="jack-col"><button type="button" class="jack" data-socket-id="SEG_A3" title="Digit 3 LSB (A3)"></button><span>A3</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_D3" title="Digit 3 MSB (D3)"></button><span>D3</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_C3" title="Digit 3 (C3)"></button><span>C3</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_B3" title="Digit 3 (B3)"></button><span>B3</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_A3" title="Digit 3 LSB (A3)"></button><span>A3</span></div>
+            </div>
+            <div class="seg-bcd-grid">
+              <div class="bcd-row-lbl">D2..A2</div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_D2" title="Digit 2 MSB (D2)"></button><span>D2</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_C2" title="Digit 2 (C2)"></button><span>C2</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_B2" title="Digit 2 (B2)"></button><span>B2</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_A2" title="Digit 2 LSB (A2)"></button><span>A2</span></div>
+            </div>
+            <div class="seg-bcd-grid">
+              <div class="bcd-row-lbl">D1..A1</div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_D1" title="Digit 1 MSB (D1)"></button><span>D1</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_C1" title="Digit 1 (C1)"></button><span>C1</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_B1" title="Digit 1 (B1)"></button><span>B1</span></div>
+              <div class="jack-col"><button type="button" class="jack mini-jack" data-socket-id="SEG_A1" title="Digit 1 LSB (A1)"></button><span>A1</span></div>
             </div>
           </div>
 
@@ -358,7 +405,7 @@
             </div>
           </div>
 
-          <!-- Function Generator + Mini CRO -->
+          <!-- Function Generator (Real Amp, Freq, Sine/Tri & Live TTL Clock O/P!) + Mini CRO -->
           <div class="sub-module">
             <div class="mod-title-row">
               <span class="mod-title">FUNCTION GEN &amp; CRO</span>
@@ -368,15 +415,26 @@
               </div>
             </div>
             <div class="fgen-inline">
-              <label class="fgen-amp-lbl">Amp <span id="fgen-amp-val">3.0V</span>
-                <input type="range" id="fgen-amp" min="0.5" max="4.8" step="0.1" value="3.0" />
-              </label>
-              <div class="jack-col">
-                <button type="button" class="jack amber-ring" data-socket-id="FGEN_OUT" title="Function Generator Sine/Triang O/P"></button>
-                <span>O/P</span>
+              <div class="fgen-sliders-col">
+                <label class="fgen-amp-lbl">Amp <span id="fgen-amp-val">3.0V</span>
+                  <input type="range" id="fgen-amp" min="0.5" max="4.8" step="0.1" value="3.0" />
+                </label>
+                <label class="fgen-amp-lbl">Freq <span id="fgen-freq-val">2 Hz</span>
+                  <input type="range" id="fgen-freq" min="1" max="8" step="1" value="2" />
+                </label>
+              </div>
+              <div class="fgen-jacks-col">
+                <div class="jack-col">
+                  <button type="button" class="jack amber-ring" data-socket-id="FGEN_OUT" title="Function Generator Sine/Triang Analog O/P"></button>
+                  <span>Wave</span>
+                </div>
+                <div class="jack-col">
+                  <button type="button" class="jack red-ring" data-socket-id="FGEN_TTL" title="Live TTL Square-Wave Clock O/P (runs at Freq)"></button>
+                  <span>TTL</span>
+                </div>
               </div>
             </div>
-            <canvas id="mini-cro" width="212" height="50" title="Live Mini-CRO monitoring DPM Vm(+)"></canvas>
+            <canvas id="mini-cro" width="212" height="44" title="Live Mini-CRO monitoring DPM Vm(+)"></canvas>
           </div>
 
           <!-- Active Experiment Guide Card (Matches Reference!) -->

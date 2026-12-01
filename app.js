@@ -52,10 +52,17 @@
 
   // Top board
   const tbDpmScreenEl = document.getElementById("tb-dpm-screen");
+  const tbDpmUnitEl = document.getElementById("tb-dpm-unit");
   const tbMaScreenEl = document.getElementById("tb-ma-screen");
   const needleVoltEl = document.getElementById("needle-volt");
+  const needleAmpEl = document.getElementById("needle-amp");
+  const analogVValEl = document.getElementById("analog-v-val");
+  const analogAValEl = document.getElementById("analog-a-val");
+  const tbPotSliderEl = document.getElementById("tb-pot-slider");
+  const tbPotValEl = document.getElementById("tb-pot-val");
   const varSliderEl = document.getElementById("var-v-slider");
   const varBadgeEl = document.getElementById("var-v-badge");
+  let fgenTtlTimer = null;
 
   // Right DTFFG-I
   const segDigit4El = document.getElementById("seg-digit-4");
@@ -281,9 +288,22 @@
     if (id === "R_P12") return "Top Board +12V";
     if (id === "R_N12") return "Top Board -12V";
     if (id === "TB_VVAR") return "Variable Supply (Vvar)";
+    if (id === "TB_VGND") return "Variable Supply GND";
+    if (id === "TB_POT_A") return "1KΩ Pot Terminal A";
+    if (id === "TB_POT_W") return "1KΩ Pot Wiper";
+    if (id === "TB_POT_B") return "1KΩ Pot Terminal B";
+    if (id === "TB_VM_P") return "15V Voltmeter V(+)";
+    if (id === "TB_VM_N") return "15V Voltmeter COM";
+    if (id === "TB_AM_P") return "1A Ammeter A(+)";
+    if (id === "TB_AM_N") return "1A Ammeter COM";
+    if (id === "TB_DPM_P") return "Top DPM (+)";
+    if (id === "TB_DPM_N") return "Top DPM (-)";
+    if (id === "TB_MA_P") return "Milliammeter mA(+)";
+    if (id === "TB_MA_N") return "Milliammeter mA(-)";
     if (id === "DPM_VM") return "DPM Vm(+)";
     if (id === "DPM_VNEG") return "DPM Vm(-)";
-    if (id === "FGEN_OUT") return "Func Gen O/P";
+    if (id === "FGEN_OUT") return "Func Gen Wave O/P";
+    if (id === "FGEN_TTL") return "Func Gen TTL Clock";
     if (id === "PROBE_IN") return "Logic Probe Input";
     return id;
   }
@@ -358,7 +378,16 @@
       el.classList.toggle("hint-target", hintSockets.includes(id));
 
       const logic = engine.state.socketLogic[id];
+      const volt = engine.state.socketVoltages[id];
       el.classList.toggle("logic-high", logic === 1);
+
+      // Update live real-time voltage/logic readout in native tooltip!
+      if (!el.dataset.baseTitle) el.dataset.baseTitle = el.title || formatSocketName(id);
+      if (engine.state.powerOn && volt !== null && volt !== undefined) {
+        el.title = `${el.dataset.baseTitle}  •  LIVE: ${volt >= 0 ? "+" : ""}${volt.toFixed(2)}V (${logic === 1 ? "HIGH" : "LOW"})`;
+      } else {
+        el.title = `${el.dataset.baseTitle}  •  Floating`;
+      }
 
       let badge = el.querySelector(".socket-badge");
       if (counts[id] > 1) {
@@ -408,6 +437,24 @@
         lastCheckMessage = null;
         statusTextEl.textContent = "Unplugged patch cord.";
         syncUI();
+      });
+      g.addEventListener("mouseenter", () => {
+        const wid = g.dataset.wireId;
+        const wire = wires.find((w) => w.id === wid);
+        if (!wire) return;
+        const dsu = engine.getActiveDSU();
+        const root = dsu.find(wire.a);
+        wireLayerEl.querySelectorAll(".wire-group").forEach((other) => {
+          const ow = wires.find((w) => w.id === other.dataset.wireId);
+          const sameNet = ow && dsu.find(ow.a) === root;
+          other.classList.toggle("net-glow", !!sameNet);
+          other.classList.toggle("net-dim", !sameNet);
+        });
+      });
+      g.addEventListener("mouseleave", () => {
+        wireLayerEl.querySelectorAll(".wire-group").forEach((other) => {
+          other.classList.remove("net-glow", "net-dim");
+        });
       });
     });
   }
@@ -655,25 +702,31 @@
     // Clock LED
     clkLedEl.classList.toggle("on", st.powerOn && !!st.clkLevel);
 
-    // Top Board DPM + Analog Needle
+    // Top Board Dual DPMs + Dual Analog Needles (15V Voltmeter & 1A Ammeter)
     tbDpmScreenEl.textContent = st.powerOn ? st.tbDpmText : "";
     tbDpmScreenEl.classList.toggle("off", !st.powerOn);
-    tbMaScreenEl.textContent = st.powerOn ? "0.0" : "";
+    tbDpmUnitEl.textContent = st.tbDpmMode === "V" ? "Vdc" : "mAdc";
+
+    tbMaScreenEl.textContent = st.powerOn ? st.tbMaText : "";
     tbMaScreenEl.classList.toggle("off", !st.powerOn);
 
-    const frac = st.powerOn ? Math.max(0, Math.min(1, st.tbAnalogVolt / 15)) : 0;
-    const angleDeg = -65 + frac * 130; // -65° (0V) to +65° (15V)
-    const rad = ((angleDeg - 90) * Math.PI) / 180;
-    const nx = 55 + Math.cos(rad) * 34;
-    const ny = 48 + Math.sin(rad) * 34;
-    needleVoltEl.setAttribute("x2", nx.toFixed(1));
-    needleVoltEl.setAttribute("y2", ny.toFixed(1));
+    const vFrac = st.powerOn ? Math.max(0, Math.min(1, st.tbAnalogVolt / 15)) : 0;
+    const vRad = ((-65 + vFrac * 130 - 90) * Math.PI) / 180;
+    needleVoltEl.setAttribute("x2", (55 + Math.cos(vRad) * 34).toFixed(1));
+    needleVoltEl.setAttribute("y2", (48 + Math.sin(vRad) * 34).toFixed(1));
+    analogVValEl.textContent = st.powerOn ? `${st.tbAnalogVolt.toFixed(1)}V` : "0.0V";
 
-    // Right 4-Digit 7-Segment Display
+    const aFrac = st.powerOn ? Math.max(0, Math.min(1, st.tbAnalogAmp / 1.0)) : 0;
+    const aRad = ((-65 + aFrac * 130 - 90) * Math.PI) / 180;
+    needleAmpEl.setAttribute("x2", (55 + Math.cos(aRad) * 34).toFixed(1));
+    needleAmpEl.setAttribute("y2", (48 + Math.sin(aRad) * 34).toFixed(1));
+    analogAValEl.textContent = st.powerOn ? `${st.tbAnalogAmp.toFixed(2)}A` : "0.00A";
+
+    // Right 4-Digit 7-Segment Display (ALL 4 DIGITS LIVE!)
     segDigit4El.textContent = st.powerOn ? st.segDigits.d4 : "";
     segDigit3El.textContent = st.powerOn ? st.segDigits.d3 : "";
-    segDigit2El.textContent = st.powerOn ? "0" : "";
-    segDigit1El.textContent = st.powerOn ? "0" : "";
+    segDigit2El.textContent = st.powerOn ? st.segDigits.d2 : "";
+    segDigit1El.textContent = st.powerOn ? st.segDigits.d1 : "";
     [segDigit4El, segDigit3El, segDigit2El, segDigit1El].forEach((el) =>
       el.classList.toggle("off", !st.powerOn)
     );
@@ -742,12 +795,13 @@
 
     if (engine.state.powerOn && engine.state.dpmWave) {
       const { type, amp, dc } = engine.state.dpmWave;
-      engine.state.fgenPhase += 0.08;
+      const cycles = 1.5 + engine.state.fgenFreq * 0.65;
+      engine.state.fgenPhase += 0.04 * engine.state.fgenFreq;
       croCtx.strokeStyle = "#4ade80";
       croCtx.lineWidth = 2;
       croCtx.beginPath();
       for (let x = 0; x < w; x++) {
-        const t = (x / w) * Math.PI * 4 + engine.state.fgenPhase;
+        const t = (x / w) * Math.PI * 2 * cycles + engine.state.fgenPhase;
         let v = dc;
         if (type === "sine") v = amp * Math.sin(t);
         else if (type === "tri") {
@@ -801,6 +855,57 @@
     varBadgeEl.textContent = `${engine.state.varVoltage.toFixed(1)} V`;
     engine.solve();
     syncUI();
+  });
+
+  tbPotSliderEl.addEventListener("input", () => {
+    engine.state.tbPotOhms = Number(tbPotSliderEl.value);
+    tbPotValEl.textContent = `${engine.state.tbPotOhms}Ω`;
+    engine.solve();
+    syncUI();
+  });
+
+  document.querySelectorAll(".tb-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tb-mode-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      engine.state.tbDpmMode = btn.dataset.tbmode;
+      engine.solve();
+      syncUI();
+    });
+  });
+
+  document.querySelectorAll(".ma-range-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".ma-range-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      engine.state.tbMaRange = Number(btn.dataset.marange);
+      engine.solve();
+      syncUI();
+    });
+  });
+
+  function restartFgenTtl() {
+    if (fgenTtlTimer) clearInterval(fgenTtlTimer);
+    const halfPeriodMs = Math.round(500 / engine.state.fgenFreq);
+    fgenTtlTimer = setInterval(() => {
+      if (!engine.state.powerOn) return;
+      // Only trigger full solve if FGEN_TTL is actually wired to something!
+      const wires = engine.state.wiresByPanel[engine.state.activePanel] || [];
+      const used = wires.some((w) => w.a === "FGEN_TTL" || w.b === "FGEN_TTL");
+      engine.state.fgenTtlLevel = engine.state.fgenTtlLevel ? 0 : 1;
+      if (used) {
+        engine.solve();
+        syncUI();
+      }
+    }, halfPeriodMs);
+  }
+
+  const fgenFreqEl = document.getElementById("fgen-freq");
+  const fgenFreqValEl = document.getElementById("fgen-freq-val");
+  fgenFreqEl.addEventListener("input", () => {
+    engine.state.fgenFreq = Number(fgenFreqEl.value);
+    fgenFreqValEl.textContent = `${engine.state.fgenFreq} Hz`;
+    restartFgenTtl();
   });
 
   document.querySelectorAll(".range-btn").forEach((btn) => {
@@ -925,5 +1030,6 @@
   buildDioPanel();
   populateExperimentDropdown();
   renderActivePanel();
+  restartFgenTtl();
   drawMiniCRO();
 })();
